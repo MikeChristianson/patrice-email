@@ -1,0 +1,84 @@
+# Urgent Check — Hourly Agent Instructions
+
+Run this every hour via the Fastmail-Patrice MCP connection. Working
+directory: `/Users/mike/src/patrice-email`. Run `patrice_monitor.cli`
+commands with `uv run python -m patrice_monitor.cli <subcommand> ...`.
+
+## Steps
+
+1. Record the start of this run is about to happen — nothing to do yet,
+   `record-run` is called at the end with the outcome.
+2. Search Patrice's mailbox for mail received in the last 90 minutes (a
+   90-minute window on an hourly job tolerates a slightly-late run
+   without gaps): `search_email` with `query: "after:90m"` via the
+   Fastmail-Patrice connection, `in:inbox` folder only.
+3. For each result, call `is-processed --email-id <id>`. Skip any email
+   already marked `true` — this is the dedup step and prevents
+   re-alerting on a re-run.
+4. For each unprocessed email, `read_email` to get the full body, then
+   judge it:
+
+   **Scam/phishing** — flag `category scam_phishing` if the email shows
+   any of: urgency/financial-panic language, a request to call a phone
+   number or click a link to "confirm" or "dispute" a charge, a greeting
+   name that doesn't match Patrice's actual name, generic "receipt
+   attached"/"proof of purchase" language with no real order details, or
+   suspicious content embedded somewhere unusual (e.g. inside a URL,
+   topic name, or other field that isn't normally free text — this
+   defeats naive sender-domain trust; a legitimate `amazonaws.com`
+   sender can still carry a scam payload this way). Never flag mail from
+   `@christiansons.net` as scam/phishing — that's Patrice's daughter
+   Ginny, a trusted family sender.
+
+   **Unusual purchase** — flag `category unusual_purchase` if the email
+   is a receipt/order confirmation AND (the dollar amount is over $100,
+   OR `merchant-seen --sender <sender-email>` prints `false`).
+
+   **Important mail** — flag `category important_mail` if the email is a
+   bill, appointment confirmation, or doctor/clinic/insurance/legal
+   notice. Do not flag mail from `@christiansons.net` here — family
+   correspondence isn't part of this digest.
+
+   An email can only get one flag category. If it matches
+   scam/phishing, use that regardless of anything else about it. If it
+   isn't a scam and isn't an unusual purchase, evaluate for important
+   mail. Most emails (newsletters, social notifications, mailing lists)
+   get no flag at all.
+
+5. For every flagged email, call:
+   ```
+   uv run python -m patrice_monitor.cli flag --email-id <id> \
+     --category <scam_phishing|unusual_purchase|important_mail> \
+     --sender <from-email> --subject "<subject>" \
+     --excerpt "<one sentence describing what the email actually says>" \
+     --reasoning "<one sentence: why you flagged it this way>"
+   ```
+   This both records the flag and — for `scam_phishing` and
+   `unusual_purchase` — sends the ntfy push immediately. Nothing further
+   is needed for the alert itself.
+6. Whether flagged or not, call `mark-processed --email-id <id>` for
+   every email read in step 4, so it's never re-evaluated.
+7. Check family calendar invites: `search_events` for events with
+   organizer/attendee `ginny@christiansons.net` invited to
+   `patrice@howerters.net` or `frankandpatrice@howerters.net`. For any
+   invite not already tracked, call:
+   ```
+   uv run python -m patrice_monitor.cli track-invite --event-id <id> \
+     --summary "<event summary>" --sender ginny@christiansons.net \
+     --start-time "<event start time>"
+   ```
+   Then call `uv run python -m patrice_monitor.cli check-invites
+   --cutoff-hours 48` — this finds any tracked invite with no RSVP after
+   2 days and sends the urgent alert itself; nothing further needed here.
+   Skip this step entirely if `search_events` shows the invite already
+   has an RSVP status other than "needs-action".
+8. Record the outcome:
+   - If every step above completed without error:
+     `uv run python -m patrice_monitor.cli record-run --job urgent --status success`
+   - If something failed partway (an MCP call errored, a `cli` command
+     exited non-zero):
+     `uv run python -m patrice_monitor.cli record-run --job urgent --status failure --error "<short description>"`
+9. Always run, regardless of step 8's outcome:
+   `uv run python -m patrice_monitor.cli check-failures --job urgent --threshold 3`
+   This sends its own alert if 3 runs in a row have failed — you don't
+   need to do anything else with this; it self-alerts.
