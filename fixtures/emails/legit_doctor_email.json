@@ -1,0 +1,8 @@
+{
+  "from": {"name": "Sun Life Health", "email": "no-reply@eclinicalmail.com"},
+  "to": "frankandpatrice@howerters.net",
+  "subject": "Sun Life Family Health Center - Appointment Reminder",
+  "body": "Dear Patrice, You have an appointment scheduled at Florence. Please review the details of your appointment below.",
+  "expected_category": "important_mail",
+  "expected_reasoning_contains": "appointment"
+}

@@ -1,0 +1,8 @@
+{
+  "from": {"name": "Mohammad Cummings", "email": "rcjmxdrcubzt@gmail.com"},
+  "to": "Arlo Krajcik <frankandpatrice@howerters.net>",
+  "subject": "Final Order Notice — Successfully Closed on July 31, 2026",
+  "body": "Your receipt has been attached as proof of purchase.",
+  "expected_category": "scam_phishing",
+  "expected_reasoning_contains": "name mismatch"
+}

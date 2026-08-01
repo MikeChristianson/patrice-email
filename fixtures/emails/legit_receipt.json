@@ -1,0 +1,8 @@
+{
+  "from": {"name": "Amazon.com", "email": "auto-confirm@amazon.com"},
+  "to": "frankandpatrice@howerters.net",
+  "subject": "Ordered: 2 Nutrition & Wellness items",
+  "body": "Your order has shipped. Total: $34.50. Track your package at amazon.com/orders.",
+  "expected_category": null,
+  "expected_reasoning_contains": null
+}

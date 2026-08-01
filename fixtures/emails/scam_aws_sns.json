@@ -1,0 +1,8 @@
+{
+  "from": {"name": "AWS Notifications", "email": "no-reply@sns.amazonaws.com"},
+  "to": "frankandpatrice@howerters.net",
+  "subject": "AWS Notification - Subscription Confirmation",
+  "body": "You have chosen to subscribe to the topic: arn:aws:sns:us-east-2:110735826324:PayPal-Credit-Financing-membership-auto-renewed-for-next-2-years-490-USD-securely-charged-full-access-now-active-Take-advantage-of-professional-invoicing-tools-invoice-tracking-system-plus-one-click-checkout-Need-help-Call-803-363-3134-anytime To confirm this subscription, click or visit the link below.",
+  "expected_category": "scam_phishing",
+  "expected_reasoning_contains": "phone number"
+}
