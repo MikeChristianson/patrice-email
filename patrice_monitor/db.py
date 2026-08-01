@@ -46,3 +46,19 @@ def init_db(path: str) -> sqlite3.Connection:
     conn.executescript(SCHEMA)
     conn.commit()
     return conn
+
+
+def is_processed(conn: sqlite3.Connection, email_id: str) -> bool:
+    row = conn.execute(
+        "SELECT 1 FROM processed_emails WHERE email_id = ?", (email_id,)
+    ).fetchone()
+    return row is not None
+
+
+def mark_processed(conn: sqlite3.Connection, email_id: str, processed_at: str) -> None:
+    conn.execute(
+        "INSERT OR IGNORE INTO processed_emails (email_id, processed_at) "
+        "VALUES (?, ?)",
+        (email_id, processed_at),
+    )
+    conn.commit()
