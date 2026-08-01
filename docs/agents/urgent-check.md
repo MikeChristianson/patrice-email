@@ -8,10 +8,18 @@ commands with `uv run python -m patrice_monitor.cli <subcommand> ...`.
 
 1. Record the start of this run is about to happen — nothing to do yet,
    `record-run` is called at the end with the outcome.
-2. Search Patrice's mailbox for mail received in the last 90 minutes (a
-   90-minute window on an hourly job tolerates a slightly-late run
-   without gaps): `search_email` with `query: "after:90m"` via the
-   Fastmail-Patrice connection, `in:inbox` folder only.
+2. Search Patrice's mailbox for recent mail: `search_email` with
+   `query: "after:1d in:inbox"` via the Fastmail-Patrice connection. Use
+   this exact literal string — the tool's relative-date filter only
+   supports day/week/month/year units, not minutes, so do not try
+   `after:90m` or any minute-based value (it's silently ignored, which
+   turns the search into an unbounded full-history scan). A 1-day window
+   on an hourly job is deliberately wide — the `is-processed` dedup in
+   step 3 is what actually prevents re-alerting on mail already seen, so
+   the search window just needs to be wide enough to never miss a gap
+   between runs, not exact. Do not reach for a date/time lookup tool to
+   compute this window yourself — the literal string `after:1d` is
+   sufficient and is handled by the search tool itself.
 3. For each result, call `is-processed --email-id <id>`. Skip any email
    already marked `true` — this is the dedup step and prevents
    re-alerting on a re-run.
