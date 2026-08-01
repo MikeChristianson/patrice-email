@@ -122,3 +122,63 @@ def test_merchant_seen_before(tmp_path):
     _flag(conn, category="unusual_purchase", sender="shop@newstore.com", email_id="e1")
     assert db.merchant_seen_before(conn, "shop@newstore.com") is True
     conn.close()
+
+
+def test_upsert_invite_first_sighting_is_kept_on_conflict(tmp_path):
+    conn = db.init_db(str(tmp_path / "test.db"))
+    db.upsert_invite(
+        conn, event_id="evt1", summary="Mom Doctor Appt", sender="ginny@christiansons.net",
+        start_time="2026-08-03T13:15:00Z", first_seen_at="2026-07-30T18:51:00Z",
+    )
+    db.upsert_invite(
+        conn, event_id="evt1", summary="Mom Doctor Appt", sender="ginny@christiansons.net",
+        start_time="2026-08-03T13:15:00Z", first_seen_at="2026-08-01T00:00:00Z",
+    )
+    row = conn.execute(
+        "SELECT first_seen_at FROM invite_rsvp_tracking WHERE event_id = 'evt1'"
+    ).fetchone()
+    assert row["first_seen_at"] == "2026-07-30T18:51:00Z"
+    conn.close()
+
+
+def test_get_unflagged_stale_invites(tmp_path):
+    conn = db.init_db(str(tmp_path / "test.db"))
+    db.upsert_invite(
+        conn, event_id="evt-stale", summary="s", sender="ginny@christiansons.net",
+        start_time="2026-08-03T13:15:00Z", first_seen_at="2026-07-28T00:00:00Z",
+    )
+    db.upsert_invite(
+        conn, event_id="evt-fresh", summary="s", sender="ginny@christiansons.net",
+        start_time="2026-08-03T13:15:00Z", first_seen_at="2026-08-01T00:00:00Z",
+    )
+    stale = db.get_unflagged_stale_invites(conn, cutoff="2026-07-30T00:00:00Z")
+    assert [row["event_id"] for row in stale] == ["evt-stale"]
+    conn.close()
+
+
+def test_mark_invite_flagged_excludes_from_future_queries(tmp_path):
+    conn = db.init_db(str(tmp_path / "test.db"))
+    db.upsert_invite(
+        conn, event_id="evt1", summary="s", sender="ginny@christiansons.net",
+        start_time="2026-08-03T13:15:00Z", first_seen_at="2026-07-28T00:00:00Z",
+    )
+    db.mark_invite_flagged(conn, "evt1", "2026-08-01T00:00:00Z")
+    assert db.get_unflagged_stale_invites(conn, cutoff="2026-07-30T00:00:00Z") == []
+    conn.close()
+
+
+def test_consecutive_failures_counts_from_most_recent(tmp_path):
+    conn = db.init_db(str(tmp_path / "test.db"))
+    db.record_run(conn, "urgent", "2026-08-01T09:00:00Z", "success")
+    db.record_run(conn, "urgent", "2026-08-01T10:00:00Z", "failure", error="timeout")
+    db.record_run(conn, "urgent", "2026-08-01T11:00:00Z", "failure", error="timeout")
+    assert db.consecutive_failures(conn, "urgent") == 2
+    conn.close()
+
+
+def test_consecutive_failures_resets_after_success(tmp_path):
+    conn = db.init_db(str(tmp_path / "test.db"))
+    db.record_run(conn, "urgent", "2026-08-01T09:00:00Z", "failure", error="x")
+    db.record_run(conn, "urgent", "2026-08-01T10:00:00Z", "success")
+    assert db.consecutive_failures(conn, "urgent") == 0
+    conn.close()

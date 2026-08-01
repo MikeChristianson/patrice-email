@@ -117,3 +117,62 @@ def merchant_seen_before(conn: sqlite3.Connection, sender: str) -> bool:
         (sender,),
     ).fetchone()
     return row is not None
+
+
+def upsert_invite(
+    conn: sqlite3.Connection,
+    *,
+    event_id: str,
+    summary: str,
+    sender: str,
+    start_time: str,
+    first_seen_at: str,
+) -> None:
+    conn.execute(
+        "INSERT INTO invite_rsvp_tracking "
+        "(event_id, summary, sender, start_time, first_seen_at) "
+        "VALUES (?, ?, ?, ?, ?) "
+        "ON CONFLICT(event_id) DO NOTHING",
+        (event_id, summary, sender, start_time, first_seen_at),
+    )
+    conn.commit()
+
+
+def get_unflagged_stale_invites(conn: sqlite3.Connection, cutoff: str):
+    return conn.execute(
+        "SELECT * FROM invite_rsvp_tracking "
+        "WHERE flagged_at IS NULL AND first_seen_at <= ? "
+        "ORDER BY first_seen_at",
+        (cutoff,),
+    ).fetchall()
+
+
+def mark_invite_flagged(conn: sqlite3.Connection, event_id: str, flagged_at: str) -> None:
+    conn.execute(
+        "UPDATE invite_rsvp_tracking SET flagged_at = ? WHERE event_id = ?",
+        (flagged_at, event_id),
+    )
+    conn.commit()
+
+
+def record_run(
+    conn: sqlite3.Connection, job: str, run_at: str, status: str, error: str | None = None
+) -> None:
+    conn.execute(
+        "INSERT INTO run_log (job, run_at, status, error) VALUES (?, ?, ?, ?)",
+        (job, run_at, status, error),
+    )
+    conn.commit()
+
+
+def consecutive_failures(conn: sqlite3.Connection, job: str) -> int:
+    rows = conn.execute(
+        "SELECT status FROM run_log WHERE job = ? ORDER BY id DESC", (job,)
+    ).fetchall()
+    count = 0
+    for row in rows:
+        if row["status"] == "failure":
+            count += 1
+        else:
+            break
+    return count
