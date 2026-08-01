@@ -11,3 +11,5 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["network: hits a real network service (ntfy.sh); excluded by default"]
+addopts = "-m 'not network'"
