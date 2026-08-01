@@ -5,6 +5,11 @@ from patrice_monitor import config
 MAX_INLINE_BYTES = 4096
 
 
+def _sanitize_header_value(value: str) -> str:
+    """Remove CR/LF characters from header values to prevent header injection."""
+    return value.replace("\r", " ").replace("\n", " ")
+
+
 def send_notification(
     title: str,
     message: str,
@@ -16,6 +21,11 @@ def send_notification(
     topic = config.get_ntfy_topic()
     url = f"ntfy.sh/{topic}"
 
+    # Sanitize header values to prevent injection
+    safe_title = _sanitize_header_value(title)
+    safe_message = _sanitize_header_value(message)
+    safe_priority = _sanitize_header_value(priority)
+
     if attach_content is not None:
         if attach_filename is None:
             raise ValueError("attach_filename is required when attach_content is set")
@@ -24,9 +34,9 @@ def send_notification(
                 "curl", "-s", "-S",
                 "-T", "-",
                 "-H", f"Filename: {attach_filename}",
-                "-H", f"Title: {title}",
-                "-H", f"Priority: {priority}",
-                "-H", f"Message: {message}",
+                "-H", f"Title: {safe_title}",
+                "-H", f"Priority: {safe_priority}",
+                "-H", f"Message: {safe_message}",
                 url,
             ],
             input=attach_content,
@@ -43,8 +53,8 @@ def send_notification(
             [
                 "curl", "-s", "-S",
                 "-d", message,
-                "-H", f"Title: {title}",
-                "-H", f"Priority: {priority}",
+                "-H", f"Title: {safe_title}",
+                "-H", f"Priority: {safe_priority}",
                 url,
             ],
             capture_output=True,
