@@ -62,3 +62,58 @@ def mark_processed(conn: sqlite3.Connection, email_id: str, processed_at: str) -
         (email_id, processed_at),
     )
     conn.commit()
+
+
+def add_flagged_item(
+    conn: sqlite3.Connection,
+    *,
+    email_id: str,
+    timestamp: str,
+    category: str,
+    sender: str,
+    subject: str,
+    excerpt: str,
+    reasoning: str,
+) -> int:
+    cur = conn.execute(
+        "INSERT INTO flagged_items "
+        "(email_id, timestamp, category, sender, subject, excerpt, reasoning) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (email_id, timestamp, category, sender, subject, excerpt, reasoning),
+    )
+    conn.commit()
+    return cur.lastrowid
+
+
+def get_undelivered_important_mail(conn: sqlite3.Connection):
+    return conn.execute(
+        "SELECT * FROM flagged_items "
+        "WHERE category = 'important_mail' AND digest_included_at IS NULL "
+        "ORDER BY timestamp"
+    ).fetchall()
+
+
+def mark_digest_delivered(conn: sqlite3.Connection, item_ids, delivered_at: str) -> None:
+    conn.executemany(
+        "UPDATE flagged_items SET digest_included_at = ? WHERE id = ?",
+        [(delivered_at, item_id) for item_id in item_ids],
+    )
+    conn.commit()
+
+
+def get_urgent_items_since(conn: sqlite3.Connection, since: str):
+    return conn.execute(
+        "SELECT * FROM flagged_items "
+        "WHERE category IN ('scam_phishing', 'unusual_purchase') "
+        "AND timestamp >= ? ORDER BY timestamp",
+        (since,),
+    ).fetchall()
+
+
+def merchant_seen_before(conn: sqlite3.Connection, sender: str) -> bool:
+    row = conn.execute(
+        "SELECT 1 FROM flagged_items "
+        "WHERE category = 'unusual_purchase' AND sender = ? LIMIT 1",
+        (sender,),
+    ).fetchone()
+    return row is not None

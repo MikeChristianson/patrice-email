@@ -52,3 +52,73 @@ def test_mark_processed_twice_does_not_raise(tmp_path):
     db.mark_processed(conn, "email-123", "2026-08-01T12:00:00Z")
     db.mark_processed(conn, "email-123", "2026-08-01T12:00:00Z")  # no raise
     conn.close()
+
+
+def _flag(conn, category="important_mail", sender="doc@clinic.com",
+          subject="Test results available", email_id="e1"):
+    return db.add_flagged_item(
+        conn,
+        email_id=email_id,
+        timestamp="2026-08-01T12:00:00Z",
+        category=category,
+        sender=sender,
+        subject=subject,
+        excerpt="excerpt text",
+        reasoning="reasoning text",
+    )
+
+
+def test_add_flagged_item_returns_row_id(tmp_path):
+    conn = db.init_db(str(tmp_path / "test.db"))
+    row_id = _flag(conn)
+    assert isinstance(row_id, int) and row_id > 0
+    conn.close()
+
+
+def test_get_undelivered_important_mail_excludes_other_categories(tmp_path):
+    conn = db.init_db(str(tmp_path / "test.db"))
+    _flag(conn, category="important_mail", email_id="e1")
+    _flag(conn, category="scam_phishing", email_id="e2")
+    items = db.get_undelivered_important_mail(conn)
+    assert len(items) == 1
+    assert items[0]["email_id"] == "e1"
+    conn.close()
+
+
+def test_mark_digest_delivered_excludes_from_future_queries(tmp_path):
+    conn = db.init_db(str(tmp_path / "test.db"))
+    row_id = _flag(conn, category="important_mail", email_id="e1")
+    db.mark_digest_delivered(conn, [row_id], "2026-08-02T08:00:00Z")
+    assert db.get_undelivered_important_mail(conn) == []
+    conn.close()
+
+
+def test_get_urgent_items_since_filters_by_category_and_time(tmp_path):
+    conn = db.init_db(str(tmp_path / "test.db"))
+    conn.execute(
+        "INSERT INTO flagged_items "
+        "(email_id, timestamp, category, sender, subject, excerpt, reasoning) "
+        "VALUES ('e1', '2026-07-30T00:00:00Z', 'scam_phishing', 's', 'subj', 'x', 'r')"
+    )
+    conn.execute(
+        "INSERT INTO flagged_items "
+        "(email_id, timestamp, category, sender, subject, excerpt, reasoning) "
+        "VALUES ('e2', '2026-08-01T12:00:00Z', 'scam_phishing', 's', 'subj', 'x', 'r')"
+    )
+    conn.execute(
+        "INSERT INTO flagged_items "
+        "(email_id, timestamp, category, sender, subject, excerpt, reasoning) "
+        "VALUES ('e3', '2026-08-01T12:00:00Z', 'important_mail', 's', 'subj', 'x', 'r')"
+    )
+    conn.commit()
+    items = db.get_urgent_items_since(conn, "2026-08-01T00:00:00Z")
+    assert [row["email_id"] for row in items] == ["e2"]
+    conn.close()
+
+
+def test_merchant_seen_before(tmp_path):
+    conn = db.init_db(str(tmp_path / "test.db"))
+    assert db.merchant_seen_before(conn, "shop@newstore.com") is False
+    _flag(conn, category="unusual_purchase", sender="shop@newstore.com", email_id="e1")
+    assert db.merchant_seen_before(conn, "shop@newstore.com") is True
+    conn.close()
