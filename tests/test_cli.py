@@ -1,8 +1,11 @@
 import pathlib
 import subprocess
 import sys
+from unittest.mock import patch
 
 import pytest
+
+from patrice_monitor import cli
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -35,23 +38,42 @@ def test_mark_processed_then_is_processed_true(env):
     assert result.stdout.strip() == "true"
 
 
-def test_flag_important_mail_does_not_call_curl(env):
-    # Note: `patch("patrice_monitor.ntfy.subprocess.run")` cannot be used here.
-    # ntfy.py does `import subprocess`, so `ntfy.subprocess` is the same global
-    # module object as `subprocess` itself; patching `.run` on it patches
-    # subprocess.run process-wide, including run_cli()'s own use of it to spawn
-    # the child CLI process, which breaks this test regardless of correctness.
-    # Mocking in this (parent) process also cannot observe calls made inside
-    # the child CLI process anyway. We instead rely on the implementation
-    # invariant (only scam_phishing/unusual_purchase trigger ntfy) and just
-    # assert the CLI runs cleanly for important_mail.
-    result = run_cli(
-        ["flag", "--email-id", "e1", "--category", "important_mail",
-         "--sender", "doc@clinic.com", "--subject", "Test results",
-         "--excerpt", "excerpt", "--reasoning", "reasoning"],
-        env,
-    )
-    assert result.returncode == 0
+def test_flag_important_mail_does_not_call_curl(env, monkeypatch):
+    # `patch("patrice_monitor.ntfy.subprocess.run")` only means something if
+    # the mock and the code under test share a process. ntfy.py does
+    # `import subprocess`, so `ntfy.subprocess` is the same global module
+    # object as `subprocess` itself, and mocking in a *different* process
+    # (e.g. one spawned via run_cli()'s subprocess.run) can never observe
+    # calls made inside that child interpreter. So this test invokes the CLI
+    # in-process via cli.main() instead of run_cli(), setting the same env
+    # vars the `env` fixture uses for the subprocess-based tests.
+    monkeypatch.setenv("DB_PATH", env["DB_PATH"])
+    monkeypatch.setenv("NTFY_TOPIC", env["NTFY_TOPIC"])
+    with patch("patrice_monitor.ntfy.subprocess.run") as mock_run:
+        cli.main([
+            "flag", "--email-id", "e1", "--category", "important_mail",
+            "--sender", "doc@clinic.com", "--subject", "Test results",
+            "--excerpt", "excerpt", "--reasoning", "reasoning",
+        ])
+        mock_run.assert_not_called()
+
+
+def test_flag_scam_phishing_calls_curl_in_process(env, monkeypatch):
+    # Mirror image of the important_mail case above: verifies the
+    # URGENT_CATEGORIES gating actually fires ntfy for scam_phishing,
+    # in-process and without touching the network (subprocess.run is
+    # mocked, so no real curl invocation happens).
+    monkeypatch.setenv("DB_PATH", env["DB_PATH"])
+    monkeypatch.setenv("NTFY_TOPIC", env["NTFY_TOPIC"])
+    with patch("patrice_monitor.ntfy.subprocess.run") as mock_run:
+        mock_run.return_value.returncode = 0
+        mock_run.return_value.stderr = ""
+        cli.main([
+            "flag", "--email-id", "e4", "--category", "scam_phishing",
+            "--sender", "scammer@example.com", "--subject", "Final Order Notice",
+            "--excerpt", "excerpt", "--reasoning", "name mismatch, no real order",
+        ])
+        mock_run.assert_called_once()
 
 
 @pytest.mark.network
