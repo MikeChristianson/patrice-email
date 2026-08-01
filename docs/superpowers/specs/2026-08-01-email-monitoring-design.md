@@ -5,8 +5,8 @@
 Patrice (Mike's mother-in-law) is midway through a dementia/Alzheimer's diagnostic
 workup (psych eval 2026-09-02, neurology follow-up ~mid-September). This project
 watches her Fastmail inbox for things her family should know about but might
-otherwise miss: scam/phishing attempts, unusual purchases, and important mail
-that's gone unanswered — an early signal of confusion or missed obligations.
+otherwise miss: scam/phishing attempts, unusual purchases, a running digest
+of important mail, and calendar invites from family that go unanswered.
 
 Access is via the existing **Fastmail-Patrice** MCP connection. Recipient for all
 alerts is Mike only, via ntfy push notification to his configured topic (kept
@@ -16,13 +16,24 @@ notifications from this system directly.
 
 ## Scope (v1)
 
-Three signal categories:
+Four signal categories:
 
 1. **Scam / phishing** — urgent, near-real-time alert.
 2. **Unusual purchases** — urgent, near-real-time alert.
-3. **Missed important mail** — daily digest only (time-sensitive mail —
-   bills, appointment confirmations, doctor correspondence — unanswered
-   3+ days after receipt).
+3. **Important mail** — daily digest, plain list (no reply-tracking). A
+   running "these are the important emails Patrice received" summary —
+   bills, appointment confirmations, doctor/clinic correspondence,
+   insurance, legal. No attempt to judge whether she replied or followed
+   up, since her low reply rate turns out to be normal: a lot of important
+   mail (e.g. "test results available") is a call to action that happens
+   on a patient portal, not by email reply, so "unanswered" isn't a
+   meaningful signal here. You/Ginny judge from the list whether anything
+   needs chasing.
+4. **Unanswered calendar invites from Ginny** — urgent alert if a family
+   calendar invite (e.g. an appointment invite) sits with no RSVP for 2+
+   days. Unlike generic important mail, a non-response to a direct family
+   invite is worth fast attention — closer in urgency to a missed
+   appointment than to a passive FYI email.
 
 Explicitly out of scope for v1 (documented for later, not built now):
 
@@ -48,29 +59,36 @@ itself reading email content — not a separate deterministic script — because
 each of those calls requires judgment, not just pattern matching.
 
 - **Urgent job — hourly.** Scans mail received since the last successful run.
-  For each new email: checks for scam/phishing, checks for unusual purchases.
-  Anything flagged fires an immediate ntfy push and is written to the local
-  log. Mail judged "important and expecting a reply" (bills, appointment
-  confirmations, doctor correspondence) is written to an `awaiting_reply`
-  tracking table, not alerted immediately.
-- **Digest job — daily.** Queries the local log for `awaiting_reply` items
-  still unanswered after 3+ days, plus a recap of what the urgent job
-  flagged that day. Sends one ntfy push.
+  For each new email: checks for scam/phishing, checks for unusual
+  purchases, and logs anything judged "important" (bills, appointment
+  confirmations, doctor/clinic correspondence, insurance, legal) to the
+  digest source table. Also checks calendar invites from Ginny
+  (`@christiansons.net`) for RSVP status; an invite with no response after
+  2+ days fires an immediate ntfy push. Scam/phishing and unusual-purchase
+  flags also fire immediately; important-mail entries do not.
+- **Digest job — daily.** Composes one summary: the day's important-mail
+  list, plus a recap of anything the urgent job flagged that day. Sends one
+  ntfy push.
 
 ## Data model — local SQLite
 
-Stored in the project repo, not in Fastmail. Three tables:
+Stored in the project repo, not in Fastmail. Three tables — watermark/dedup,
+flagged content, and invite RSVP tracking:
 
 - `processed_emails(email_id, processed_at)` — dedup / watermark so a run
   never rescans or double-alerts. Also used to resume after a failed run.
 - `flagged_items(id, timestamp, category, sender, subject, excerpt, reasoning)`
-  — one row per scam/phishing or unusual-purchase flag. This is the digest
-  source and the audit trail. Category is `scam_phishing` or
-  `unusual_purchase`.
-- `awaiting_reply(id, email_id, received_at, sender, subject, reply_detected_at)`
-  — one row per email judged important-and-reply-expected. `reply_detected_at`
-  is set once a reply is found in the thread; only null rows older than 3
-  days are surfaced in the digest.
+  — one row per scam/phishing, unusual-purchase, or important-mail entry.
+  This is the digest source and the audit trail. Category is
+  `scam_phishing`, `unusual_purchase`, or `important_mail`. Urgent
+  categories (`scam_phishing`, `unusual_purchase`) trigger an immediate
+  ntfy push when written; `important_mail` rows are written silently and
+  picked up by the next daily digest, then not repeated in later digests.
+- `invite_rsvp_tracking(id, event_id, summary, sender, start_time, first_seen_at, flagged_at)`
+  — one row per calendar invite from a known family sender, so we know
+  when we first saw it (to compute the 2-day window) and whether we've
+  already sent the urgent alert (`flagged_at`, to avoid re-alerting on the
+  same invite every hour).
 
 ## Classification details
 
@@ -90,19 +108,28 @@ reputation checks).
 "unfamiliar," so expect a noisier first week or two before the merchant
 history builds up.
 
-**Missed important mail.** "Important" = bills, appointment confirmations,
-and doctor/clinic correspondence that would normally warrant a reply.
-Calendar invites and mail from known family senders (see Known Senders
-below) are not flagged here even if unanswered — an unanswered calendar
-invite isn't a sign of anything.
+**Important mail.** "Important" = bills, appointment confirmations, and
+doctor/clinic/insurance/legal correspondence. Logged to the digest
+regardless of whether she replies — many of these are calls to action that
+happen on a patient portal or by phone, not by email reply, so reply status
+isn't a meaningful signal and isn't tracked. Family mail (e.g. from Ginny)
+is excluded from this list; it's handled separately (see RSVP tracking
+below and Known Senders).
+
+**Unanswered family calendar invites.** Any calendar invite from a known
+family sender (currently just Ginny, `@christiansons.net`) is tracked from
+first sighting. If it still shows no RSVP (accepted/declined) after 2 days,
+fire an urgent ntfy once — tracked via `invite_rsvp_tracking.flagged_at` so
+it doesn't re-alert every subsequent hourly run.
 
 ## Known senders / trusted list
 
 `@christiansons.net` (Ginny Christianson, Mike's wife) is a trusted family
 sender — also Fastmail-hosted. Mail from this domain is never flagged as
-scam/phishing, and calendar invites from Ginny (e.g. the neurology and
-psych-eval appointment invites already in Patrice's inbox) are excluded from
-the missed-important-mail check regardless of reply status.
+scam/phishing and is excluded from the important-mail digest (it's family
+correspondence, not a bill/doctor/legal notice). Calendar invites from
+Ginny (e.g. the neurology and psych-eval appointment invites already in
+Patrice's inbox) go through RSVP tracking instead, per above.
 
 ## Real examples informing this design
 
@@ -144,8 +171,8 @@ against Patrice's account directly. Instead:
   as needed, plus a legit receipt and a legit doctor email as negative
   cases) validates the classification prompts before they ever run live.
 - A dry-run mode logs what *would* have been flagged without sending ntfy
-  or writing to `flagged_items`/`awaiting_reply`, so a day or two of real
-  output can be sanity-checked before trusting the job unattended.
+  or writing to `flagged_items`/`invite_rsvp_tracking`, so a day or two of
+  real output can be sanity-checked before trusting the job unattended.
 
 ## Open questions for v2 (not blocking v1)
 
