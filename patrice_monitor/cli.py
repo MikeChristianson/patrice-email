@@ -1,6 +1,5 @@
 import argparse
 import datetime
-import sys
 
 from patrice_monitor import config, db, digest, ntfy
 
@@ -53,14 +52,17 @@ def cmd_merchant_seen(args):
 
 def cmd_track_invite(args):
     conn = _connect()
-    db.upsert_invite(
-        conn,
-        event_id=args.event_id,
-        summary=args.summary,
-        sender=args.sender,
-        start_time=args.start_time,
-        first_seen_at=_now(),
-    )
+    if args.rsvp_status == "needs-action":
+        db.upsert_invite(
+            conn,
+            event_id=args.event_id,
+            summary=args.summary,
+            sender=args.sender,
+            start_time=args.start_time,
+            first_seen_at=_now(),
+        )
+    else:
+        db.clear_invite_tracking(conn, args.event_id)
 
 
 def cmd_check_invites(args):
@@ -150,6 +152,7 @@ def main(argv=None):
     p.add_argument("--summary", required=True)
     p.add_argument("--sender", required=True)
     p.add_argument("--start-time", required=True)
+    p.add_argument("--rsvp-status", default="needs-action")
     p.set_defaults(func=cmd_track_invite)
 
     p = sub.add_parser("check-invites")

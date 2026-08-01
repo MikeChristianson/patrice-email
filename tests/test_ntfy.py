@@ -79,6 +79,23 @@ def test_send_notification_rejects_multibyte_utf8_over_limit(mock_topic):
 
 @patch("patrice_monitor.ntfy.subprocess.run")
 @patch("patrice_monitor.ntfy.config.get_ntfy_topic", return_value="test-topic")
+def test_send_notification_uses_data_raw_so_leading_at_is_not_a_file_read(mock_topic, mock_run):
+    # curl treats `-d @foo` as "read POST body from file foo". A scam email
+    # subject starting with "@" would make plain `-d` try to open a
+    # nonexistent file and fail, silently swallowing the alert. `--data-raw`
+    # sends the literal string regardless of a leading "@".
+    mock_run.return_value = MagicMock(returncode=0)
+    message = "@Payment Failed (from scammer@example.com). urgent"
+    ntfy.send_notification("Title", message)
+    args = mock_run.call_args[0][0]
+    assert "-d" not in args
+    assert "--data-raw" in args
+    idx = args.index("--data-raw")
+    assert args[idx + 1] == message
+
+
+@patch("patrice_monitor.ntfy.subprocess.run")
+@patch("patrice_monitor.ntfy.config.get_ntfy_topic", return_value="test-topic")
 def test_send_notification_sanitizes_crlf_in_attachment_mode_headers(mock_topic, mock_run):
     mock_run.return_value = MagicMock(returncode=0)
     # Test CRLF in message (only used as header in attachment mode)

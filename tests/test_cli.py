@@ -93,6 +93,66 @@ def test_flag_scam_phishing_sends_ntfy(env):
     assert result.returncode == 0
 
 
+def test_track_invite_default_rsvp_status_tracks_normally(env):
+    run_cli(
+        ["track-invite", "--event-id", "evt1", "--summary", "Mom Doctor Appt",
+         "--sender", "ginny@christiansons.net", "--start-time", "2026-08-03T13:15:00Z"],
+        env,
+    )
+    import sqlite3
+    conn = sqlite3.connect(env["DB_PATH"])
+    row = conn.execute(
+        "SELECT event_id, flagged_at FROM invite_rsvp_tracking WHERE event_id = 'evt1'"
+    ).fetchone()
+    conn.close()
+    assert row is not None
+    assert row[1] is None
+
+
+def test_track_invite_explicit_needs_action_tracks_normally(env):
+    run_cli(
+        ["track-invite", "--event-id", "evt2", "--summary", "Mom Doctor Appt",
+         "--sender", "ginny@christiansons.net", "--start-time", "2026-08-03T13:15:00Z",
+         "--rsvp-status", "needs-action"],
+        env,
+    )
+    import sqlite3
+    conn = sqlite3.connect(env["DB_PATH"])
+    row = conn.execute(
+        "SELECT event_id FROM invite_rsvp_tracking WHERE event_id = 'evt2'"
+    ).fetchone()
+    conn.close()
+    assert row is not None
+
+
+def test_track_invite_with_accepted_status_clears_existing_tracking(env):
+    run_cli(
+        ["track-invite", "--event-id", "evt3", "--summary", "Mom Doctor Appt",
+         "--sender", "ginny@christiansons.net", "--start-time", "2026-08-03T13:15:00Z"],
+        env,
+    )
+    import sqlite3
+    conn = sqlite3.connect(env["DB_PATH"])
+    row = conn.execute(
+        "SELECT event_id FROM invite_rsvp_tracking WHERE event_id = 'evt3'"
+    ).fetchone()
+    assert row is not None
+    conn.close()
+
+    run_cli(
+        ["track-invite", "--event-id", "evt3", "--summary", "Mom Doctor Appt",
+         "--sender", "ginny@christiansons.net", "--start-time", "2026-08-03T13:15:00Z",
+         "--rsvp-status", "accepted"],
+        env,
+    )
+    conn = sqlite3.connect(env["DB_PATH"])
+    row = conn.execute(
+        "SELECT event_id FROM invite_rsvp_tracking WHERE event_id = 'evt3'"
+    ).fetchone()
+    conn.close()
+    assert row is None
+
+
 def test_merchant_seen_false_then_true(env):
     result = run_cli(["merchant-seen", "--sender", "newstore@example.com"], env)
     assert result.stdout.strip() == "false"

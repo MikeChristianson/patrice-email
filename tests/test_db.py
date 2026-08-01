@@ -156,6 +156,22 @@ def test_get_unflagged_stale_invites(tmp_path):
     conn.close()
 
 
+def test_clear_invite_tracking_removes_from_stale_query(tmp_path):
+    conn = db.init_db(str(tmp_path / "test.db"))
+    db.upsert_invite(
+        conn, event_id="evt-answered", summary="s", sender="ginny@christiansons.net",
+        start_time="2026-08-03T13:15:00Z", first_seen_at="2026-07-28T00:00:00Z",
+    )
+    stale_before = db.get_unflagged_stale_invites(conn, cutoff="2026-07-30T00:00:00Z")
+    assert [row["event_id"] for row in stale_before] == ["evt-answered"]
+
+    db.clear_invite_tracking(conn, "evt-answered")
+
+    stale_after = db.get_unflagged_stale_invites(conn, cutoff="2026-07-30T00:00:00Z")
+    assert stale_after == []
+    conn.close()
+
+
 def test_mark_invite_flagged_excludes_from_future_queries(tmp_path):
     conn = db.init_db(str(tmp_path / "test.db"))
     db.upsert_invite(

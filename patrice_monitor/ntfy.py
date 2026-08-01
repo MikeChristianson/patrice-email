@@ -53,7 +53,7 @@ def send_notification(
         result = subprocess.run(
             [
                 "curl", "-s", "-S",
-                "-d", message,
+                "--data-raw", message,
                 "-H", f"Title: {safe_title}",
                 "-H", f"Priority: {safe_priority}",
                 url,

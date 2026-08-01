@@ -22,7 +22,11 @@ commands with `uv run python -m patrice_monitor.cli <subcommand> ...`.
    any of: urgency/financial-panic language, a request to call a phone
    number or click a link to "confirm" or "dispute" a charge, a greeting
    name that doesn't match Patrice's actual name (a body salutation, e.g.
-   "Dear X,"), a `to`/recipient header display name that matches neither
+   "Dear X," — but note `frankandpatrice@howerters.net` is a shared
+   inbox, so a salutation of "Dear Frank," "Dear Frank & Patrice," or a
+   reasonable variant of either name is normal and must NOT trip this
+   signal; only flag when the salutation names an unrelated third party),
+   a `to`/recipient header display name that matches neither
    Patrice's name nor her husband Frank's (`frankandpatrice@howerters.net`
    is a shared inbox, so mail legitimately addressed to "Frank," "Frank &
    Patrice," or a reasonable variant of either name is normal and must
@@ -70,18 +74,27 @@ commands with `uv run python -m patrice_monitor.cli <subcommand> ...`.
    every email read in step 4, so it's never re-evaluated.
 7. Check family calendar invites: `search_events` for events with
    organizer/attendee `ginny@christiansons.net` invited to
-   `patrice@howerters.net` or `frankandpatrice@howerters.net`. For any
-   invite not already tracked, call:
+   `patrice@howerters.net` or `frankandpatrice@howerters.net`. For EVERY
+   family invite `search_events` returns — not just ones you haven't seen
+   before — call `track-invite`, passing whatever RSVP status
+   `search_events` reports for it right now (`needs-action`, `accepted`,
+   `declined`, `tentative`, etc.):
    ```
    uv run python -m patrice_monitor.cli track-invite --event-id <id> \
      --summary "<event summary>" --sender ginny@christiansons.net \
-     --start-time "<event start time>"
+     --start-time "<event start time>" --rsvp-status <status>
    ```
+   The CLI decides what to do with the status: a `needs-action` invite
+   gets (re)tracked, and any other status clears it from tracking (so an
+   invite that was tracked on a previous run and has since been answered
+   stops being treated as stale). You don't need to figure out which
+   invites are "new" — always pass the current status for every family
+   invite in view and let the CLI reconcile it.
+
    Then call `uv run python -m patrice_monitor.cli check-invites
-   --cutoff-hours 48` — this finds any tracked invite with no RSVP after
-   2 days and sends the urgent alert itself; nothing further needed here.
-   Skip this step entirely if `search_events` shows the invite already
-   has an RSVP status other than "needs-action".
+   --cutoff-hours 48` — this finds any still-tracked invite with no RSVP
+   after 2 days and sends the urgent alert itself; nothing further needed
+   here.
 8. Record the outcome:
    - If every step above completed without error:
      `uv run python -m patrice_monitor.cli record-run --job urgent --status success`

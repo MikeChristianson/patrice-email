@@ -147,6 +147,13 @@ def get_unflagged_stale_invites(conn: sqlite3.Connection, cutoff: str):
     ).fetchall()
 
 
+def clear_invite_tracking(conn: sqlite3.Connection, event_id: str) -> None:
+    conn.execute(
+        "DELETE FROM invite_rsvp_tracking WHERE event_id = ?", (event_id,)
+    )
+    conn.commit()
+
+
 def mark_invite_flagged(conn: sqlite3.Connection, event_id: str, flagged_at: str) -> None:
     conn.execute(
         "UPDATE invite_rsvp_tracking SET flagged_at = ? WHERE event_id = ?",
