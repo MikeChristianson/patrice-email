@@ -70,6 +70,37 @@ each of those calls requires judgment, not just pattern matching.
   list, plus a recap of anything the urgent job flagged that day. Sends one
   ntfy push.
 
+## Notification delivery (ntfy)
+
+Researched against ntfy's public-server limits to make sure the delivery
+mechanism itself won't be a source of problems:
+
+- **Message body cap is 4,096 bytes.** Above that, ntfy silently converts
+  the push into a file attachment instead of inline text. Urgent alerts
+  (one flagged email/invite at a time) are naturally short and won't hit
+  this. The daily digest could, on a busy day, so the digest composer
+  keeps the inline push short — title + count + a couple of highlights —
+  and attaches the full digest as a file rather than risking an
+  auto-converted, unreadably-formatted wall of text.
+- **Full digest is delivered as an attached text/markdown file**, not a
+  hosted page — no server to stand up, rides on the same ntfy push,
+  15MB/attachment limit is nowhere close to relevant at digest-sized text.
+  Trade-off: ntfy.sh attachments expire after 3 hours, so this is a
+  "read it soon" mechanism, not a browsable history — the SQLite log
+  remains the durable record if something needs to be looked up later.
+  A hosted history view (e.g. behind Tailscale) is a possible future
+  addition, not built now.
+- **Readable on iPhone without side-scrolling.** iOS Quick Look (how
+  Files/Mail/ntfy preview attachments) wraps plain text automatically —
+  the only way to break that is to hard-wrap lines ourselves or use
+  fixed-width layouts. So the digest generator must write plain
+  sentences/paragraphs and simple bullet lines: no manually inserted line
+  breaks mid-sentence, no ASCII tables or columns.
+- **Rate limits are a non-issue.** Public ntfy.sh allows a burst of 60
+  requests, refilling 1 every 5s (~17k/day per visitor). Our volume —
+  hourly urgent checks plus one daily digest, worst case ~25-30 pushes/day
+  — is far under that.
+
 ## Data model — local SQLite
 
 Stored in the project repo, not in Fastmail. Three tables — watermark/dedup,
