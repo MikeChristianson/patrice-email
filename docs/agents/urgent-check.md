@@ -1,6 +1,6 @@
-# Urgent Check — Hourly Agent Instructions
+# Urgent Check — Agent Instructions (every 3 hours)
 
-Run this every hour via the Fastmail-Patrice MCP connection. Working
+Run this every 3 hours via the Fastmail-Patrice MCP connection. Working
 directory: `/Users/mike/src/patrice-email`. Run `patrice_monitor.cli`
 commands with `uv run python -m patrice_monitor.cli <subcommand> ...`.
 
@@ -14,7 +14,7 @@ commands with `uv run python -m patrice_monitor.cli <subcommand> ...`.
    supports day/week/month/year units, not minutes, so do not try
    `after:90m` or any minute-based value (it's silently ignored, which
    turns the search into an unbounded full-history scan). A 1-day window
-   on an hourly job is deliberately wide — the `is-processed` dedup in
+   on a 3-hourly job is deliberately wide — the `is-processed` dedup in
    step 3 is what actually prevents re-alerting on mail already seen, so
    the search window just needs to be wide enough to never miss a gap
    between runs, not exact. Do not reach for a date/time lookup tool to
