@@ -29,11 +29,12 @@ def send_notification(
     if attach_content is not None:
         if attach_filename is None:
             raise ValueError("attach_filename is required when attach_content is set")
+        safe_attach_filename = _sanitize_header_value(attach_filename)
         result = subprocess.run(
             [
                 "curl", "-s", "-S",
                 "-T", "-",
-                "-H", f"Filename: {attach_filename}",
+                "-H", f"Filename: {safe_attach_filename}",
                 "-H", f"Title: {safe_title}",
                 "-H", f"Priority: {safe_priority}",
                 "-H", f"Message: {safe_message}",

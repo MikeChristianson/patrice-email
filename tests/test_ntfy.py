@@ -75,3 +75,28 @@ def test_send_notification_rejects_multibyte_utf8_over_limit(mock_topic):
     assert len(huge_multibyte_message.encode("utf-8")) == 4200  # 4200 bytes
     with pytest.raises(RuntimeError, match="4096"):
         ntfy.send_notification("Title", huge_multibyte_message)
+
+
+@patch("patrice_monitor.ntfy.subprocess.run")
+@patch("patrice_monitor.ntfy.config.get_ntfy_topic", return_value="test-topic")
+def test_send_notification_sanitizes_crlf_in_attachment_mode_headers(mock_topic, mock_run):
+    mock_run.return_value = MagicMock(returncode=0)
+    # Test CRLF in message (only used as header in attachment mode)
+    malicious_message = "Message\r\nX-Injected: header"
+    # Test CRLF in attach_filename (always used as header)
+    malicious_filename = "file\nAnother-Injection: value"
+    ntfy.send_notification(
+        "Title",
+        malicious_message,
+        attach_filename=malicious_filename,
+        attach_content="attachment content",
+    )
+    args = mock_run.call_args[0][0]
+    args_str = " ".join(args)
+    # Verify no raw CR/LF sequences that could create separate headers
+    assert "\r\n" not in args_str
+    # Verify that the malicious text is present but neutralized (as part of header value)
+    # Message header should have the sanitized message value
+    assert "Message  X-Injected: header" in args_str
+    # Filename header should have the sanitized filename value
+    assert "file Another-Injection: value" in args_str
