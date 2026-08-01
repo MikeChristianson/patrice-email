@@ -22,11 +22,16 @@ commands with `uv run python -m patrice_monitor.cli <subcommand> ...`.
    any of: urgency/financial-panic language, a request to call a phone
    number or click a link to "confirm" or "dispute" a charge, a greeting
    name that doesn't match Patrice's actual name (a body salutation, e.g.
-   "Dear X,"), a `to`/recipient header display name that doesn't match
-   Patrice's actual name (scammers frequently don't bother matching the
-   display name on the `to:` header to the real recipient — this is a
-   distinct signal from the body-salutation mismatch above and can fire
-   even when the body has no salutation at all), generic "receipt
+   "Dear X,"), a `to`/recipient header display name that matches neither
+   Patrice's name nor her husband Frank's (`frankandpatrice@howerters.net`
+   is a shared inbox, so mail legitimately addressed to "Frank," "Frank &
+   Patrice," or a reasonable variant of either name is normal and must
+   NOT trip this signal — only flag when the display name is an unrelated
+   third party, e.g. this document's own fixture example "Arlo Krajcik";
+   scammers frequently don't bother matching the display name on the
+   `to:` header to the real recipient — this is a distinct signal from
+   the body-salutation mismatch above and can fire even when the body
+   has no salutation at all), generic "receipt
    attached"/"proof of purchase" language with no real order details, or
    suspicious content embedded somewhere unusual (e.g. inside a URL,
    topic name, or other field that isn't normally free text — this
