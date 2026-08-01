@@ -17,11 +17,13 @@ this plan/spec, and shell out to the `patrice_monitor` CLI to persist state
 and send notifications. Classification itself is not unit-testable code — it
 is validated against a fixture set (Task 8) before ever running live.
 
-**Tech Stack:** Python 3 stdlib only (`sqlite3`, `argparse`, `subprocess`) —
-no pip dependencies for the runtime code, to keep this a zero-install
-hobbyist project. `pytest` for tests (dev-only). `curl` (already present) for
-ntfy HTTP calls, matching the pattern already used elsewhere in this user's
-Claude config.
+**Tech Stack:** Python 3 stdlib only (`sqlite3`, `argparse`, `subprocess`) for
+runtime code — no pip dependencies, to keep this a zero-install hobbyist
+project. Project/dependency management via `uv` (`pyproject.toml` +
+`uv.lock`, committed; `.venv/` gitignored); every command runs through `uv
+run`. `pytest` as the sole dev dependency, added via `uv add --dev pytest`.
+`curl` (already present) for ntfy HTTP calls, matching the pattern already
+used elsewhere in this user's Claude config.
 
 ## Global Constraints
 
@@ -70,7 +72,7 @@ Claude config.
   -> tuple[str, str]` (short inline body, full attachment text), enforcing
   the plain-prose formatting constraint.
 - `patrice_monitor/cli.py` — `argparse`-based CLI wrapping the above; this is
-  what the scheduled agent shells out to (`python3 -m patrice_monitor.cli
+  what the scheduled agent shells out to (`uv run python -m patrice_monitor.cli
   <subcommand> ...`).
 - `tests/test_db.py`, `tests/test_ntfy.py`, `tests/test_digest.py`,
   `tests/test_cli.py`.
@@ -78,9 +80,12 @@ Claude config.
   classifier validation (Task 8), not consumed by pytest.
 - `docs/agents/urgent-check.md`, `docs/agents/daily-digest.md` — the
   scheduled-agent instructions.
-- `.gitignore` — excludes `*.db`, `.env`, `__pycache__/`, `.pytest_cache/`.
+- `.gitignore` — excludes `*.db`, `.env`, `__pycache__/`, `.pytest_cache/`,
+  `.venv/`.
 - `.env.example` — documents `NTFY_TOPIC=` and `DB_PATH=` with placeholder
   values only.
+- `pyproject.toml`, `uv.lock` — `uv`-managed project files, both committed
+  (`.venv/` itself is the only gitignored piece).
 
 ---
 
@@ -90,18 +95,43 @@ Claude config.
 - Create: `patrice_monitor/__init__.py`
 - Create: `.gitignore`
 - Create: `.env.example`
-- Create: `pytest.ini`
+- Create: `pyproject.toml`, `uv.lock` (via `uv`, not hand-written)
 
 **Interfaces:**
-- Produces: `patrice_monitor` importable package for later tasks.
+- Produces: `patrice_monitor` importable package for later tasks, and a
+  `uv`-managed project so every later command runs as `uv run <cmd>`.
 
-- [ ] **Step 1: Create the package marker**
+- [ ] **Step 1: Initialize the uv project**
 
-`patrice_monitor/__init__.py`:
-```python
-```//empty file
+`uv` is already installed. From the repo root, run:
+```bash
+uv init --bare --no-package --no-readme --no-pin-python --vcs none --name patrice-monitor .
+```
+This creates a minimal `pyproject.toml` with no `src/` restructuring — the
+`patrice_monitor/` package stays at the repo root, importable via `python -m`
+because `-m` always puts the current working directory on `sys.path`.
 
-- [ ] **Step 2: Create `.gitignore`**
+- [ ] **Step 2: Add pytest as a dev dependency**
+
+```bash
+uv add --dev pytest
+```
+This creates `.venv/`, installs `pytest`, and writes `uv.lock`.
+
+- [ ] **Step 3: Add pytest config to `pyproject.toml`**
+
+Append to `pyproject.toml`:
+```toml
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+```
+
+- [ ] **Step 4: Create the package marker**
+
+Create an empty file at `patrice_monitor/__init__.py` (zero bytes — just
+makes the directory importable).
+
+- [ ] **Step 5: Create `.gitignore`**
 
 ```gitignore
 __pycache__/
@@ -109,33 +139,27 @@ __pycache__/
 .pytest_cache/
 .env
 *.db
+.venv/
 ```
 
-- [ ] **Step 3: Create `.env.example`**
+- [ ] **Step 6: Create `.env.example`**
 
 ```
 NTFY_TOPIC=your-ntfy-topic-here
 DB_PATH=patrice_monitor.db
 ```
 
-- [ ] **Step 4: Create `pytest.ini`**
+- [ ] **Step 7: Verify pytest runs (with zero tests)**
 
-```ini
-[pytest]
-testpaths = tests
-```
-
-- [ ] **Step 5: Verify pytest runs (with zero tests)**
-
-Run: `cd /Users/mike/src/patrice-email && python3 -m pytest`
+Run: `uv run pytest`
 Expected: `no tests ran` (exit code may be 5 — that's fine, it means
 collection worked with an empty `tests/` dir).
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 8: Commit**
 
 ```bash
-git add patrice_monitor/__init__.py .gitignore .env.example pytest.ini
-git commit -m "chore: scaffold patrice_monitor package"
+git add patrice_monitor/__init__.py .gitignore .env.example pyproject.toml uv.lock
+git commit -m "chore: scaffold patrice_monitor package with uv"
 ```
 
 ---
@@ -183,7 +207,7 @@ def test_get_db_path_reads_env(monkeypatch):
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `python3 -m pytest tests/test_config.py -v`
+Run: `uv run pytest tests/test_config.py -v`
 Expected: FAIL — `ModuleNotFoundError` or `AttributeError` (no
 `config.py` yet).
 
@@ -210,7 +234,7 @@ def get_db_path() -> str:
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `python3 -m pytest tests/test_config.py -v`
+Run: `uv run pytest tests/test_config.py -v`
 Expected: PASS (4 tests)
 
 - [ ] **Step 5: Commit**
@@ -277,7 +301,7 @@ def test_init_db_returns_row_factory_connection(tmp_path):
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `python3 -m pytest tests/test_db.py -v`
+Run: `uv run pytest tests/test_db.py -v`
 Expected: FAIL — `ModuleNotFoundError: No module named 'patrice_monitor.db'`
 
 - [ ] **Step 3: Write the implementation**
@@ -336,7 +360,7 @@ def init_db(path: str) -> sqlite3.Connection:
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `python3 -m pytest tests/test_db.py -v`
+Run: `uv run pytest tests/test_db.py -v`
 Expected: PASS (3 tests)
 
 - [ ] **Step 5: Commit**
@@ -385,7 +409,7 @@ def test_mark_processed_twice_does_not_raise(tmp_path):
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `python3 -m pytest tests/test_db.py -v`
+Run: `uv run pytest tests/test_db.py -v`
 Expected: FAIL — `AttributeError: module 'patrice_monitor.db' has no
 attribute 'is_processed'`
 
@@ -411,7 +435,7 @@ def mark_processed(conn: sqlite3.Connection, email_id: str, processed_at: str) -
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `python3 -m pytest tests/test_db.py -v`
+Run: `uv run pytest tests/test_db.py -v`
 Expected: PASS (6 tests)
 
 - [ ] **Step 5: Commit**
@@ -516,7 +540,7 @@ def test_merchant_seen_before(tmp_path):
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `python3 -m pytest tests/test_db.py -v`
+Run: `uv run pytest tests/test_db.py -v`
 Expected: FAIL — `AttributeError: module 'patrice_monitor.db' has no
 attribute 'add_flagged_item'`
 
@@ -581,7 +605,7 @@ def merchant_seen_before(conn: sqlite3.Connection, sender: str) -> bool:
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `python3 -m pytest tests/test_db.py -v`
+Run: `uv run pytest tests/test_db.py -v`
 Expected: PASS (11 tests)
 
 - [ ] **Step 5: Commit**
@@ -677,7 +701,7 @@ def test_consecutive_failures_resets_after_success(tmp_path):
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `python3 -m pytest tests/test_db.py -v`
+Run: `uv run pytest tests/test_db.py -v`
 Expected: FAIL — `AttributeError: module 'patrice_monitor.db' has no
 attribute 'upsert_invite'`
 
@@ -746,7 +770,7 @@ def consecutive_failures(conn: sqlite3.Connection, job: str) -> int:
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `python3 -m pytest tests/test_db.py -v`
+Run: `uv run pytest tests/test_db.py -v`
 Expected: PASS (16 tests)
 
 - [ ] **Step 5: Commit**
@@ -829,7 +853,7 @@ def test_send_notification_raises_on_nonzero_exit(mock_topic, mock_run):
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `python3 -m pytest tests/test_ntfy.py -v`
+Run: `uv run pytest tests/test_ntfy.py -v`
 Expected: FAIL — `ModuleNotFoundError: No module named 'patrice_monitor.ntfy'`
 
 - [ ] **Step 3: Write the implementation**
@@ -895,7 +919,7 @@ def send_notification(
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `python3 -m pytest tests/test_ntfy.py -v`
+Run: `uv run pytest tests/test_ntfy.py -v`
 Expected: PASS (5 tests)
 
 - [ ] **Step 5: Commit**
@@ -994,7 +1018,7 @@ def test_format_digest_handles_empty_inputs():
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `python3 -m pytest tests/test_digest.py -v`
+Run: `uv run pytest tests/test_digest.py -v`
 Expected: FAIL — `ModuleNotFoundError: No module named 'patrice_monitor.digest'`
 
 - [ ] **Step 3: Write the implementation**
@@ -1042,7 +1066,7 @@ def format_digest(important_items, urgent_recap) -> tuple[str, str]:
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `python3 -m pytest tests/test_digest.py -v`
+Run: `uv run pytest tests/test_digest.py -v`
 Expected: PASS (8 tests)
 
 - [ ] **Step 5: Commit**
@@ -1059,10 +1083,11 @@ git commit -m "feat: add digest formatting module"
 **Files:**
 - Create: `patrice_monitor/cli.py`
 - Test: `tests/test_cli.py`
+- Modify: `pyproject.toml` (register the `network` pytest marker)
 
 **Interfaces:**
 - Consumes: `db`, `ntfy`, `digest`, `config` modules from Tasks 2-8.
-- Produces: a runnable `python3 -m patrice_monitor.cli <subcommand>` CLI.
+- Produces: a runnable `uv run python -m patrice_monitor.cli <subcommand>` CLI.
   Subcommands: `is-processed --email-id ID` (prints `true`/`false`, exit 0),
   `mark-processed --email-id ID`, `flag --email-id ID --category CAT
   --sender S --subject S --excerpt E --reasoning R` (also sends an
@@ -1081,17 +1106,20 @@ git commit -m "feat: add digest formatting module"
 
 `tests/test_cli.py`:
 ```python
+import pathlib
 import subprocess
 import sys
 from unittest.mock import patch
 
 import pytest
 
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+
 
 def run_cli(args, env):
     return subprocess.run(
         [sys.executable, "-m", "patrice_monitor.cli", *args],
-        capture_output=True, text=True, env=env, cwd="/Users/mike/src/patrice-email",
+        capture_output=True, text=True, env=env, cwd=str(REPO_ROOT),
     )
 
 
@@ -1128,6 +1156,7 @@ def test_flag_important_mail_does_not_call_curl(env):
         mock_run.assert_not_called()
 
 
+@pytest.mark.network
 def test_flag_scam_phishing_sends_ntfy(env):
     result = run_cli(
         ["flag", "--email-id", "e2", "--category", "scam_phishing",
@@ -1139,6 +1168,8 @@ def test_flag_scam_phishing_sends_ntfy(env):
     # assert the CLI didn't error, and rely on test_ntfy.py for delivery
     # correctness. A bad NTFY topic still returns 0 from curl against the
     # public server, so this just checks the CLI path doesn't crash.
+    # Marked `network` (see pyproject.toml) and skipped by default — this
+    # is the one test in the suite that hits ntfy.sh for real.
     assert result.returncode == 0
 
 
@@ -1164,7 +1195,7 @@ def test_record_run_and_check_failures_under_threshold(env):
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `python3 -m pytest tests/test_cli.py -v`
+Run: `uv run pytest tests/test_cli.py -v`
 Expected: FAIL — module `patrice_monitor.cli` doesn't exist, subprocess
 calls fail.
 
@@ -1352,25 +1383,39 @@ if __name__ == "__main__":
     main()
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [ ] **Step 4: Register the `network` marker and skip it by default**
 
-Run: `python3 -m pytest tests/test_cli.py -v`
-Expected: PASS (6 tests). Note: `test_flag_scam_phishing_sends_ntfy` makes
-a real `curl` call to `ntfy.sh/test-topic` — that topic is a throwaway
-string nobody subscribes to, so this is harmless, but if you'd rather not
-hit the network during tests, mark it `@pytest.mark.network` and skip by
-default; do that now if you want (`pytest.ini`: add `markers = network`
-and skip via `-m "not network"` in the default run).
+`test_flag_scam_phishing_sends_ntfy` above makes a real `curl` call to
+`ntfy.sh/test-topic` — harmless (nobody subscribes to that topic), but the
+default test run should stay offline. Update the `[tool.pytest.ini_options]`
+table in `pyproject.toml` (created in Task 1) to:
+```toml
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["network: hits a real network service (ntfy.sh); excluded by default"]
+addopts = "-m 'not network'"
+```
 
-- [ ] **Step 5: Run the full test suite**
+- [ ] **Step 5: Run the default (offline) test suite**
 
-Run: `python3 -m pytest -v`
-Expected: PASS (all tests across all modules, ~35 total)
+Run: `uv run pytest tests/test_cli.py -v`
+Expected: PASS, 5 tests run, 1 skipped (the `network`-marked test).
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 6: Run the full suite including the network test, once, to confirm it actually passes**
+
+Run: `uv run pytest tests/test_cli.py -v -m network`
+Expected: PASS (1 test — `test_flag_scam_phishing_sends_ntfy`).
+
+- [ ] **Step 7: Run the full test suite**
+
+Run: `uv run pytest -v`
+Expected: PASS (all tests across all modules, ~35 collected, 1 skipped —
+the `network`-marked test from Step 4).
+
+- [ ] **Step 8: Commit**
 
 ```bash
-git add patrice_monitor/cli.py tests/test_cli.py
+git add patrice_monitor/cli.py tests/test_cli.py pyproject.toml
 git commit -m "feat: add CLI wiring for db, ntfy, and digest modules"
 ```
 
@@ -1504,7 +1549,7 @@ git commit -m "test: add classifier fixture set with real phishing examples"
 
 Run this every hour via the Fastmail-Patrice MCP connection. Working
 directory: `/Users/mike/src/patrice-email`. Run `patrice_monitor.cli`
-commands with `python3 -m patrice_monitor.cli <subcommand> ...`.
+commands with `uv run python -m patrice_monitor.cli <subcommand> ...`.
 
 ## Steps
 
@@ -1549,7 +1594,7 @@ commands with `python3 -m patrice_monitor.cli <subcommand> ...`.
 
 5. For every flagged email, call:
    ```
-   python3 -m patrice_monitor.cli flag --email-id <id> \
+   uv run python -m patrice_monitor.cli flag --email-id <id> \
      --category <scam_phishing|unusual_purchase|important_mail> \
      --sender <from-email> --subject "<subject>" \
      --excerpt "<one sentence describing what the email actually says>" \
@@ -1565,23 +1610,23 @@ commands with `python3 -m patrice_monitor.cli <subcommand> ...`.
    `patrice@howerters.net` or `frankandpatrice@howerters.net`. For any
    invite not already tracked, call:
    ```
-   python3 -m patrice_monitor.cli track-invite --event-id <id> \
+   uv run python -m patrice_monitor.cli track-invite --event-id <id> \
      --summary "<event summary>" --sender ginny@christiansons.net \
      --start-time "<event start time>"
    ```
-   Then call `python3 -m patrice_monitor.cli check-invites
+   Then call `uv run python -m patrice_monitor.cli check-invites
    --cutoff-hours 48` — this finds any tracked invite with no RSVP after
    2 days and sends the urgent alert itself; nothing further needed here.
    Skip this step entirely if `search_events` shows the invite already
    has an RSVP status other than "needs-action".
 8. Record the outcome:
    - If every step above completed without error:
-     `python3 -m patrice_monitor.cli record-run --job urgent --status success`
+     `uv run python -m patrice_monitor.cli record-run --job urgent --status success`
    - If something failed partway (an MCP call errored, a `cli` command
      exited non-zero):
-     `python3 -m patrice_monitor.cli record-run --job urgent --status failure --error "<short description>"`
+     `uv run python -m patrice_monitor.cli record-run --job urgent --status failure --error "<short description>"`
 9. Always run, regardless of step 8's outcome:
-   `python3 -m patrice_monitor.cli check-failures --job urgent --threshold 3`
+   `uv run python -m patrice_monitor.cli check-failures --job urgent --threshold 3`
    This sends its own alert if 3 runs in a row have failed — you don't
    need to do anything else with this; it self-alerts.
 ```
@@ -1617,7 +1662,7 @@ directory: `/Users/mike/src/patrice-email`.
 
 ## Steps
 
-1. Run: `python3 -m patrice_monitor.cli send-digest`
+1. Run: `uv run python -m patrice_monitor.cli send-digest`
    This does everything: queries all `important_mail` items not yet
    included in a digest, queries the last 24 hours of urgent flags,
    formats the digest text, and sends it via ntfy — a short inline
@@ -1627,9 +1672,9 @@ directory: `/Users/mike/src/patrice-email`.
    the `digest` module already enforces the plain-prose/no-tables
    formatting rule.
 2. Record the outcome:
-   - On success: `python3 -m patrice_monitor.cli record-run --job digest --status success`
-   - On failure: `python3 -m patrice_monitor.cli record-run --job digest --status failure --error "<short description>"`
-3. Always run: `python3 -m patrice_monitor.cli check-failures --job digest --threshold 3`
+   - On success: `uv run python -m patrice_monitor.cli record-run --job digest --status success`
+   - On failure: `uv run python -m patrice_monitor.cli record-run --job digest --status failure --error "<short description>"`
+3. Always run: `uv run python -m patrice_monitor.cli check-failures --job digest --threshold 3`
 ```
 
 - [ ] **Step 2: Commit**
