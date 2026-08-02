@@ -1,0 +1,8 @@
+{
+  "from": {"name": "Stacey Dietrich", "email": "terrymarselinusoxii@gmail.com"},
+  "to": "Billy Quitzon <frankandpatrice@howerters.net>",
+  "subject": "Your invoice 12_WADF222207 has been created successfully.",
+  "body": "RB1-IIPI0QOUBJ.3R0EPVU9JLXK",
+  "expected_category": "scam_phishing",
+  "expected_reasoning_contains": "to-header name mismatch"
+}

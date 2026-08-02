@@ -48,9 +48,19 @@ commands with `uv run python -m patrice_monitor.cli <subcommand> ...`.
    suspicious content embedded somewhere unusual (e.g. inside a URL,
    topic name, or other field that isn't normally free text — this
    defeats naive sender-domain trust; a legitimate `amazonaws.com`
-   sender can still carry a scam payload this way). Never flag mail from
-   `@christiansons.net` as scam/phishing — that's Patrice's daughter
-   Ginny, a trusted family sender.
+   sender can still carry a scam payload this way), or a garbled/near-
+   empty body (e.g. a random alphanumeric string with no real invoice,
+   amount, or explanation) combined with a mismatched sender or
+   addressee — this pattern (a vague "invoice created" or similar
+   subject, a random personal-Gmail sender whose display name doesn't
+   match its own address, and a `to:` header addressed to an unrelated
+   third party) is a spam probe testing whether the address is live, not
+   a reason to treat the email as too content-free to judge. The
+   sender/addressee mismatch signals above still apply and are usually
+   what makes a probe like this flaggable even with no scam language in
+   the body itself. Never flag mail from `@christiansons.net` as
+   scam/phishing — that's Patrice's daughter Ginny, a trusted family
+   sender.
 
    **Unusual purchase** — flag `category unusual_purchase` if the email
    is a receipt/order confirmation AND (the dollar amount is over $100,
