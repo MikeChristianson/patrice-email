@@ -1,4 +1,14 @@
-def format_digest(important_items, urgent_recap) -> tuple[str, str]:
+from urllib.parse import quote_plus
+
+
+def _report_link(sender: str, fastmail_account_params: str | None) -> str | None:
+    if not fastmail_account_params:
+        return None
+    query = quote_plus(f"in:* {sender}", safe="*")
+    return f"https://app.fastmail.com/mail/search:{query}/?{fastmail_account_params}"
+
+
+def format_digest(important_items, urgent_recap, fastmail_account_params=None) -> tuple[str, str]:
     if not important_items and not urgent_recap:
         inline = "No important mail or urgent items today — nothing to review."
         full = "Nothing was flagged today. This digest is just confirming the check ran."
@@ -24,6 +34,10 @@ def format_digest(important_items, urgent_recap) -> tuple[str, str]:
                 f"- {item['subject']}, from {item['sender']} "
                 f"({item['category'].replace('_', ' ')}). {item['reasoning']}"
             )
+            if item["category"] == "scam_phishing":
+                link = _report_link(item["sender"], fastmail_account_params)
+                if link:
+                    full_lines.append(f"  Report this sender: {link}")
         full_lines.append("")
 
     if important_items:

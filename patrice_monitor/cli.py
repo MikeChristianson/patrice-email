@@ -5,6 +5,20 @@ from patrice_monitor import config, db, digest, ntfy
 
 URGENT_CATEGORIES = {"scam_phishing", "unusual_purchase"}
 
+# Senders that should always trigger an immediate ntfy push, regardless of
+# classification category. Thumbtack: Mike has an open account-deletion
+# request for Patrice and wants to see any reply right away rather than
+# waiting for the next daily digest.
+URGENT_SENDER_DOMAINS = {"thumbtack.com"}
+
+
+def _parse_bool(value: str) -> bool:
+    if value.lower() in ("1", "true", "yes"):
+        return True
+    if value.lower() in ("0", "false", "no"):
+        return False
+    raise argparse.ArgumentTypeError(f"expected a boolean, got {value!r}")
+
 
 def _now() -> str:
     return datetime.datetime.now(datetime.timezone.utc).isoformat()
@@ -36,12 +50,14 @@ def cmd_flag(args):
         excerpt=args.excerpt,
         reasoning=args.reasoning,
     )
-    if args.category in URGENT_CATEGORIES:
+    sender_domain = args.sender.rsplit("@", 1)[-1].lower()
+    if args.category in URGENT_CATEGORIES or sender_domain in URGENT_SENDER_DOMAINS:
         label = args.category.replace("_", " ")
         ntfy.send_notification(
             title=f"Patrice: {label}",
             message=f"{args.subject} (from {args.sender}). {args.reasoning}",
             priority="high",
+            conn=conn,
         )
 
 
@@ -80,6 +96,7 @@ def cmd_check_invites(args):
                 f"(starts {invite['start_time']}) has no RSVP yet."
             ),
             priority="high",
+            conn=conn,
         )
         db.mark_invite_flagged(conn, invite["event_id"], _now())
 
@@ -91,12 +108,15 @@ def cmd_send_digest(args):
     urgent_rows = db.get_urgent_items_since(conn, since)
     important_items = [dict(row) for row in important_rows]
     urgent_recap = [dict(row) for row in urgent_rows]
-    inline, full = digest.format_digest(important_items, urgent_recap)
+    inline, full = digest.format_digest(
+        important_items, urgent_recap, config.get_fastmail_account_params()
+    )
     ntfy.send_notification(
         title="Patrice: daily digest",
         message=inline,
         attach_filename="patrice-digest.txt",
         attach_content=full,
+        conn=conn,
     )
     if important_rows:
         db.mark_digest_delivered(conn, [row["id"] for row in important_rows], _now())
@@ -107,6 +127,25 @@ def cmd_record_run(args):
     db.record_run(conn, args.job, _now(), args.status, args.error)
 
 
+def cmd_record_run_metrics(args):
+    conn = _connect()
+    since = (
+        datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=15)
+    ).isoformat()
+    db.record_run_metrics(
+        conn,
+        args.job,
+        since=since,
+        cost_usd=args.cost_usd,
+        duration_ms=args.duration_ms,
+        num_turns=args.num_turns,
+        permission_denials=args.permission_denials,
+        is_error=args.is_error,
+        stop_reason=args.stop_reason,
+        result_summary=args.result_summary,
+    )
+
+
 def cmd_check_failures(args):
     conn = _connect()
     count = db.consecutive_failures(conn, args.job)
@@ -115,6 +154,7 @@ def cmd_check_failures(args):
             title="Patrice monitoring is broken",
             message=f"The '{args.job}' job has failed {count} times in a row. Check it.",
             priority="high",
+            conn=conn,
         )
         print(f"alerted: {count} consecutive failures")
     else:
@@ -167,6 +207,17 @@ def main(argv=None):
     p.add_argument("--status", required=True, choices=["success", "failure"])
     p.add_argument("--error", default=None)
     p.set_defaults(func=cmd_record_run)
+
+    p = sub.add_parser("record-run-metrics")
+    p.add_argument("--job", required=True)
+    p.add_argument("--cost-usd", type=float, default=None)
+    p.add_argument("--duration-ms", type=int, default=None)
+    p.add_argument("--num-turns", type=int, default=None)
+    p.add_argument("--permission-denials", type=int, default=None)
+    p.add_argument("--is-error", type=_parse_bool, default=None)
+    p.add_argument("--stop-reason", default=None)
+    p.add_argument("--result-summary", default=None)
+    p.set_defaults(func=cmd_record_run_metrics)
 
     p = sub.add_parser("check-failures")
     p.add_argument("--job", required=True)

@@ -1,6 +1,6 @@
 from unittest.mock import patch, MagicMock
 import pytest
-from patrice_monitor import ntfy
+from patrice_monitor import db, ntfy
 
 
 @patch("patrice_monitor.ntfy.subprocess.run")
@@ -117,3 +117,50 @@ def test_send_notification_sanitizes_crlf_in_attachment_mode_headers(mock_topic,
     assert "Message  X-Injected: header" in args_str
     # Filename header should have the sanitized filename value
     assert "file Another-Injection: value" in args_str
+
+
+@patch("patrice_monitor.ntfy.subprocess.run")
+@patch("patrice_monitor.ntfy.config.get_ntfy_topic", return_value="test-topic")
+def test_send_notification_logs_to_db_when_conn_given(mock_topic, mock_run, tmp_path):
+    mock_run.return_value = MagicMock(returncode=0)
+    conn = db.init_db(str(tmp_path / "test.db"))
+    ntfy.send_notification("Title", "Body", priority="high", conn=conn)
+    row = conn.execute("SELECT * FROM ntfy_log").fetchone()
+    assert row["title"] == "Title"
+    assert row["message"] == "Body"
+    assert row["priority"] == "high"
+    assert row["attach_filename"] is None
+    conn.close()
+
+
+@patch("patrice_monitor.ntfy.subprocess.run")
+@patch("patrice_monitor.ntfy.config.get_ntfy_topic", return_value="test-topic")
+def test_send_notification_does_not_log_without_conn(mock_topic, mock_run):
+    mock_run.return_value = MagicMock(returncode=0)
+    # Should not raise even though no conn is provided — logging is optional.
+    ntfy.send_notification("Title", "Body")
+
+
+@patch("patrice_monitor.ntfy.subprocess.run")
+@patch("patrice_monitor.ntfy.config.get_ntfy_topic", return_value="test-topic")
+def test_send_notification_does_not_log_on_curl_failure(mock_topic, mock_run, tmp_path):
+    mock_run.return_value = MagicMock(returncode=1, stderr="connection refused")
+    conn = db.init_db(str(tmp_path / "test.db"))
+    with pytest.raises(RuntimeError):
+        ntfy.send_notification("Title", "Body", conn=conn)
+    assert conn.execute("SELECT COUNT(*) AS c FROM ntfy_log").fetchone()["c"] == 0
+    conn.close()
+
+
+@patch("patrice_monitor.ntfy.subprocess.run")
+@patch("patrice_monitor.ntfy.config.get_ntfy_topic", return_value="test-topic")
+def test_send_notification_logs_attachment_content(mock_topic, mock_run, tmp_path):
+    mock_run.return_value = MagicMock(returncode=0)
+    conn = db.init_db(str(tmp_path / "test.db"))
+    ntfy.send_notification(
+        "Title", "teaser", attach_filename="digest.txt", attach_content="full text", conn=conn
+    )
+    row = conn.execute("SELECT * FROM ntfy_log").fetchone()
+    assert row["attach_filename"] == "digest.txt"
+    assert row["attach_content"] == "full text"
+    conn.close()

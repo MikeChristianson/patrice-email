@@ -58,17 +58,57 @@ commands with `uv run python -m patrice_monitor.cli <subcommand> ...`.
    a reason to treat the email as too content-free to judge. The
    sender/addressee mismatch signals above still apply and are usually
    what makes a probe like this flaggable even with no scam language in
-   the body itself. Never flag mail from `@christiansons.net` as
-   scam/phishing — that's Patrice's daughter Ginny, a trusted family
-   sender.
+   the body itself. Also flag any mail that mentions Bitcoin, BTC,
+   crypto/cryptocurrency, or any other cryptocurrency (Ethereum, USDT,
+   etc.) as `scam_phishing` on its own — Patrice has no legitimate reason
+   to receive crypto-related mail, so this signal fires by itself with no
+   other corroborating signal needed. The same applies to any mention of
+   PayPal or Zelle — flag as `scam_phishing` on its own, no other signal
+   needed. Never flag mail from
+   `@christiansons.net` as scam/phishing — that's the Christianson family
+   domain (Patrice's daughter Ginny and her husband Mike), a trusted
+   family sender.
 
    **Unusual purchase** — flag `category unusual_purchase` if the email
    is a receipt/order confirmation AND (the dollar amount is over $100,
-   OR `merchant-seen --sender <sender-email>` prints `false`).
+   OR `merchant-seen --sender <sender-email>` prints `false`, OR the
+   purchase is from Apple (e.g. `apple.com`, App Store, iTunes receipts)
+   and is for anything other than iCloud+ 50 GB (Monthly) — any other
+   Apple subscription tier, storage plan, app, or one-time purchase
+   should be flagged even if it's under $100 and even if Apple has been
+   seen as a merchant before).
 
    **Important mail** — flag `category important_mail` if the email is a
-   bill, appointment confirmation, or doctor/clinic/insurance/legal
-   notice. Do not flag mail from `@christiansons.net` here — family
+   bill, doctor/clinic/insurance/legal notice, or establishes an
+   appointment — this covers any email confirming, scheduling,
+   rescheduling, reminding about, or canceling an appointment, not just
+   an initial confirmation — or is a grocery/pharmacy delivery to her
+   home from Walmart, Safeway, or a similar grocery/pharmacy service
+   (order confirmation, "on its way," or "delivered" notifications all
+   count — this is separate from and in addition to the
+   `unusual_purchase` dollar-amount/new-merchant rule above, so a small
+   routine grocery order from a merchant she's ordered from before still
+   belongs here even though it wouldn't trigger `unusual_purchase`), or
+   is from `@thumbtack.com` (Mike has an open account-deletion
+   request for Patrice with Thumbtack and wants to see any reply from
+   them right away — this is flagged as `important_mail` regardless of
+   content, and the CLI's `flag` command pushes it immediately via ntfy
+   the same as a scam/purchase flag, so no digest delay applies here).
+
+   Also flag `category important_mail` — digest only, no immediate push —
+   for a new mailing-list/newsletter subscription: "welcome to our
+   newsletter," "you're subscribed," "confirm your subscription," or
+   similar language establishing that some company now has an ongoing
+   channel to email her. Flag this regardless of whether she appears to
+   have signed up herself or a merchant auto-subscribed her after a
+   purchase/account creation — the goal is minimizing how many companies
+   can reach her, so every new subscription is worth surfacing in the
+   digest even if she caused it, so an unwanted one can be unsubscribed.
+   This is distinct from ordinary newsletter issues themselves — a
+   routine issue of a newsletter she's already subscribed to still gets
+   no flag; only the subscription/welcome email itself counts.
+
+   Do not flag mail from `@christiansons.net` here — family
    correspondence isn't part of this digest.
 
    An email can only get one flag category. If it matches

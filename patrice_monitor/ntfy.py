@@ -1,6 +1,7 @@
+import datetime
 import subprocess
 
-from patrice_monitor import config
+from patrice_monitor import config, db
 
 MAX_INLINE_BYTES = 4096
 
@@ -17,6 +18,7 @@ def send_notification(
     priority: str = "default",
     attach_filename: str | None = None,
     attach_content: str | None = None,
+    conn=None,
 ) -> None:
     topic = config.get_ntfy_topic()
     url = f"ntfy.sh/{topic}"
@@ -64,3 +66,14 @@ def send_notification(
 
     if result.returncode != 0:
         raise RuntimeError(f"ntfy publish failed: {result.stderr}")
+
+    if conn is not None:
+        db.record_ntfy_send(
+            conn,
+            sent_at=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            title=title,
+            message=message,
+            priority=priority,
+            attach_filename=attach_filename,
+            attach_content=attach_content,
+        )

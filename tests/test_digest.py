@@ -59,3 +59,22 @@ def test_full_text_has_no_hard_wrapped_lines():
 def test_format_digest_handles_empty_inputs():
     inline, full = digest.format_digest([], [])
     assert "no" in inline.lower() or "nothing" in inline.lower()
+
+
+def test_report_link_omitted_without_account_params():
+    _, full = digest.format_digest([], [_urgent_item(category="scam_phishing")])
+    assert "app.fastmail.com" not in full
+
+
+def test_report_link_included_for_scam_phishing_with_account_params():
+    _, full = digest.format_digest(
+        [], [_urgent_item(category="scam_phishing")], "u=abc123&a=udef456"
+    )
+    assert "https://app.fastmail.com/mail/search:in%3A*+rcjmxdrcubzt%40gmail.com/?u=abc123&a=udef456" in full
+
+
+def test_report_link_omitted_for_unusual_purchase():
+    _, full = digest.format_digest(
+        [], [_urgent_item(category="unusual_purchase")], "u=abc123&a=udef456"
+    )
+    assert "app.fastmail.com" not in full

@@ -37,13 +37,40 @@ CREATE TABLE IF NOT EXISTS run_log (
     status TEXT NOT NULL CHECK (status IN ('success', 'failure')),
     error TEXT
 );
+
+CREATE TABLE IF NOT EXISTS ntfy_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sent_at TEXT NOT NULL,
+    title TEXT NOT NULL,
+    message TEXT NOT NULL,
+    priority TEXT NOT NULL,
+    attach_filename TEXT,
+    attach_content TEXT
+);
 """
+
+# Columns added after the initial release. `init_db` adds any that are
+# missing from an existing database file, since CREATE TABLE IF NOT
+# EXISTS won't alter a table that already exists.
+RUN_LOG_ADDED_COLUMNS = {
+    "cost_usd": "REAL",
+    "duration_ms": "INTEGER",
+    "num_turns": "INTEGER",
+    "permission_denials": "INTEGER",
+    "is_error": "INTEGER",
+    "stop_reason": "TEXT",
+    "result_summary": "TEXT",
+}
 
 
 def init_db(path: str) -> sqlite3.Connection:
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    existing = {row["name"] for row in conn.execute("PRAGMA table_info(run_log)")}
+    for column, sql_type in RUN_LOG_ADDED_COLUMNS.items():
+        if column not in existing:
+            conn.execute(f"ALTER TABLE run_log ADD COLUMN {column} {sql_type}")
     conn.commit()
     return conn
 
@@ -162,12 +189,81 @@ def mark_invite_flagged(conn: sqlite3.Connection, event_id: str, flagged_at: str
     conn.commit()
 
 
+def record_ntfy_send(
+    conn: sqlite3.Connection,
+    *,
+    sent_at: str,
+    title: str,
+    message: str,
+    priority: str,
+    attach_filename: str | None = None,
+    attach_content: str | None = None,
+) -> None:
+    conn.execute(
+        "INSERT INTO ntfy_log "
+        "(sent_at, title, message, priority, attach_filename, attach_content) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        (sent_at, title, message, priority, attach_filename, attach_content),
+    )
+    conn.commit()
+
+
 def record_run(
     conn: sqlite3.Connection, job: str, run_at: str, status: str, error: str | None = None
 ) -> None:
     conn.execute(
         "INSERT INTO run_log (job, run_at, status, error) VALUES (?, ?, ?, ?)",
         (job, run_at, status, error),
+    )
+    conn.commit()
+
+
+def record_run_metrics(
+    conn: sqlite3.Connection,
+    job: str,
+    *,
+    since: str | None = None,
+    cost_usd: float | None = None,
+    duration_ms: int | None = None,
+    num_turns: int | None = None,
+    permission_denials: int | None = None,
+    is_error: bool | None = None,
+    stop_reason: str | None = None,
+    result_summary: str | None = None,
+) -> None:
+    """Attach post-run metrics (only known after `claude -p` exits) to the
+    most recent run_log row for this job — the row the agent's own
+    `record-run` call already inserted during the run itself.
+
+    `since` bounds how recent that row must be (ISO timestamp). Without
+    it, a run that exits 0 without ever reaching its own `record-run`
+    call (e.g. it got stuck mid-task waiting on a tool-permission prompt)
+    would silently attach its metrics to the *previous* run's row instead
+    — `since` makes that a no-op rather than mislabeling stale data.
+    """
+    query = "SELECT id FROM run_log WHERE job = ?"
+    params = [job]
+    if since is not None:
+        query += " AND run_at >= ?"
+        params.append(since)
+    query += " ORDER BY id DESC LIMIT 1"
+    row = conn.execute(query, params).fetchone()
+    if row is None:
+        return
+    conn.execute(
+        "UPDATE run_log SET cost_usd = ?, duration_ms = ?, num_turns = ?, "
+        "permission_denials = ?, is_error = ?, stop_reason = ?, result_summary = ? "
+        "WHERE id = ?",
+        (
+            cost_usd,
+            duration_ms,
+            num_turns,
+            permission_denials,
+            None if is_error is None else int(is_error),
+            stop_reason,
+            result_summary,
+            row["id"],
+        ),
     )
     conn.commit()
 

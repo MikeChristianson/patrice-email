@@ -198,3 +198,79 @@ def test_consecutive_failures_resets_after_success(tmp_path):
     db.record_run(conn, "urgent", "2026-08-01T10:00:00Z", "success")
     assert db.consecutive_failures(conn, "urgent") == 0
     conn.close()
+
+
+def test_init_db_adds_run_log_metrics_columns_to_existing_db(tmp_path):
+    path = str(tmp_path / "test.db")
+    conn = sqlite3.connect(path)
+    conn.execute(
+        "CREATE TABLE run_log (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "job TEXT NOT NULL, run_at TEXT NOT NULL, "
+        "status TEXT NOT NULL, error TEXT)"
+    )
+    conn.commit()
+    conn.close()
+
+    conn = db.init_db(path)
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(run_log)")}
+    assert {
+        "cost_usd", "duration_ms", "num_turns", "permission_denials",
+        "is_error", "stop_reason", "result_summary",
+    } <= columns
+    conn.close()
+
+
+def test_init_db_is_idempotent_on_run_log_migration(tmp_path):
+    path = str(tmp_path / "test.db")
+    db.init_db(path).close()
+    conn = db.init_db(path)  # should not error re-adding existing columns
+    db.record_run(conn, "urgent", "2026-08-01T09:00:00Z", "success")
+    assert db.consecutive_failures(conn, "urgent") == 0
+    conn.close()
+
+
+def test_record_run_metrics_updates_most_recent_row(tmp_path):
+    conn = db.init_db(str(tmp_path / "test.db"))
+    db.record_run(conn, "urgent", "2026-08-01T09:00:00Z", "success")
+    db.record_run(conn, "urgent", "2026-08-01T12:00:00Z", "success")
+    db.record_run_metrics(
+        conn, "urgent",
+        cost_usd=0.42, duration_ms=15000, num_turns=6,
+        permission_denials=0, is_error=False,
+        stop_reason="end_turn", result_summary="done",
+    )
+    rows = conn.execute(
+        "SELECT run_at, cost_usd, duration_ms, num_turns, permission_denials, "
+        "is_error, stop_reason, result_summary FROM run_log "
+        "WHERE job = 'urgent' ORDER BY id"
+    ).fetchall()
+    assert rows[0]["cost_usd"] is None  # older row untouched
+    assert rows[1]["run_at"] == "2026-08-01T12:00:00Z"
+    assert rows[1]["cost_usd"] == 0.42
+    assert rows[1]["duration_ms"] == 15000
+    assert rows[1]["num_turns"] == 6
+    assert rows[1]["permission_denials"] == 0
+    assert rows[1]["is_error"] == 0
+    assert rows[1]["stop_reason"] == "end_turn"
+    assert rows[1]["result_summary"] == "done"
+    conn.close()
+
+
+def test_record_run_metrics_no_op_when_no_row_for_job(tmp_path):
+    conn = db.init_db(str(tmp_path / "test.db"))
+    db.record_run_metrics(conn, "urgent", cost_usd=0.42)  # should not raise
+    assert conn.execute("SELECT COUNT(*) AS c FROM run_log").fetchone()["c"] == 0
+    conn.close()
+
+
+def test_record_run_metrics_respects_since_cutoff(tmp_path):
+    conn = db.init_db(str(tmp_path / "test.db"))
+    db.record_run(conn, "urgent", "2026-08-01T09:00:00Z", "success")
+    db.record_run_metrics(
+        conn, "urgent", since="2026-08-01T10:00:00Z", cost_usd=0.42,
+    )
+    row = conn.execute(
+        "SELECT cost_usd FROM run_log WHERE job = 'urgent' ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    assert row["cost_usd"] is None
+    conn.close()

@@ -46,15 +46,29 @@ LOG_FILE="$LOG_DIR/${JOB_NAME}.log"
 
 echo "=== $(date -u +%Y-%m-%dT%H:%M:%SZ) starting ${JOB_NAME} (${AGENT_DOC}) ===" >>"$LOG_FILE"
 
+# Captured separately from LOG_FILE (rather than appending directly) so
+# the JSON result blob for *this* run can be parsed back out afterward
+# without it being mixed in with every prior run already in the log.
+RUN_OUTPUT="$(mktemp)"
+trap 'rm -f "$RUN_OUTPUT"' EXIT
+
 set +e
 claude -p "Read and follow the instructions in ${AGENT_DOC} exactly, from start to finish. Your working directory is already ${REPO_ROOT} — do not cd elsewhere." \
   --model claude-sonnet-5 \
   --output-format json \
   --allowedTools Bash,mcp__Fastmail-Patrice__search_email,mcp__Fastmail-Patrice__read_email,mcp__Fastmail-Patrice__search_events \
   --disallowedTools Edit,Write,WebFetch,WebSearch,NotebookEdit \
-  >>"$LOG_FILE" 2>&1
+  >"$RUN_OUTPUT" 2>&1
 CLAUDE_EXIT=$?
 set -e
+
+cat "$RUN_OUTPUT" >>"$LOG_FILE"
+
+# Best-effort: attach cost/duration/turns/permission-denials/etc to the
+# run_log row the agent's own record-run call already inserted. Never
+# fails the script — a run whose JSON result blob is missing or
+# malformed (e.g. claude crashed before printing it) just skips this.
+uv run python "$REPO_ROOT/scripts/record_run_metrics.py" "$JOB_NAME" "$RUN_OUTPUT" >>"$LOG_FILE" 2>&1 || true
 
 if [ "$CLAUDE_EXIT" -ne 0 ]; then
   echo "=== $(date -u +%Y-%m-%dT%H:%M:%SZ) ${JOB_NAME} FAILED — claude exited ${CLAUDE_EXIT} before it could self-report ===" >>"$LOG_FILE"
