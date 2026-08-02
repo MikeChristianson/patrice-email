@@ -1,0 +1,131 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this project is
+
+`patrice_monitor` watches Mike's mother-in-law Patrice's Fastmail inbox (via
+the **Fastmail-Patrice** MCP connection, read-only) for scam/phishing
+attempts, unusual purchases, important mail, and unanswered family calendar
+invites — part of keeping an eye on her during an Alzheimer's/dementia
+diagnostic workup. See `docs/superpowers/specs/2026-08-01-email-monitoring-design.md`
+for the full design rationale and `docs/superpowers/plans/2026-08-01-email-monitoring.md`
+for the implementation history.
+
+This is a sensitive, personal caregiving context, not a generic side
+project — treat Patrice as family, not a "user" or "subject," when writing
+code, commit messages, or docs that describe her.
+
+## Commands
+
+All commands run through `uv` (dependency management, no manual venv):
+
+```bash
+uv run pytest                          # full offline test suite
+uv run pytest tests/test_db.py -v      # single test file
+uv run pytest -k test_name             # single test by name
+uv run pytest -m network               # the one test that hits ntfy.sh for real (skipped by default)
+uv add --dev <package>                 # add a dev dependency
+```
+
+The CLI itself (what the scheduled agents shell out to):
+
+```bash
+uv run python -m patrice_monitor.cli <subcommand> ...
+```
+
+Manually trigger a full agent run (same thing launchd runs on schedule):
+
+```bash
+./scripts/run-agent.sh urgent docs/agents/urgent-check.md
+./scripts/run-agent.sh digest docs/agents/daily-digest.md
+```
+
+## Architecture
+
+The system has two halves, and the split matters:
+
+1. **Deterministic Python (`patrice_monitor/`)** — SQLite state, ntfy
+   delivery, digest text formatting, and a CLI wrapping all of it. This
+   half is unit-tested and behaves like normal software.
+2. **LLM judgment (`docs/agents/*.md`)** — the actual classification logic
+   (is this email a scam, is this purchase unusual, is this mail
+   important) lives in plain-English instructions that a scheduled,
+   headless Claude Code invocation reads and follows each run. This is
+   *not* unit-testable code — it's validated against the fixture set in
+   `fixtures/emails/` (see "Fixture-based validation" below) and via live
+   dry runs, not pytest.
+
+When changing classification behavior, edit `docs/agents/urgent-check.md`
+or `daily-digest.md`, not Python — there is no classifier in code to patch.
+
+### Module responsibilities (`patrice_monitor/`)
+
+- `config.py` — reads `NTFY_TOPIC` and `DB_PATH` from the environment
+  (`.env`, gitignored, never committed — see `.env.example`).
+- `db.py` — SQLite schema (`init_db`) and every data-access function.
+  Four tables: `processed_emails` (dedup watermark), `flagged_items`
+  (scam/purchase/important-mail log — this is the digest source and
+  audit trail), `invite_rsvp_tracking` (calendar invites awaiting RSVP),
+  `run_log` (success/failure history, drives the 3-consecutive-failures
+  alert).
+- `ntfy.py` — `send_notification()`, wraps `curl` via `subprocess` (no
+  `requests`/HTTP library dependency). Uses `--data-raw` deliberately, not
+  `-d` — a `-d` value starting with `@` makes curl read a local file
+  instead of sending it, which an attacker-controlled email subject could
+  exploit to silently suppress an alert. Also sanitizes CR/LF out of every
+  header-bound value (title/message/priority/filename) to prevent header
+  injection from email-derived content.
+- `digest.py` — pure text formatting, zero dependencies on `db`/`ntfy`.
+  Produces a short inline teaser (must stay under ntfy's 4096-byte inline
+  cap regardless of item count — it summarizes with a count, never
+  enumerates) plus a full-text attachment body. Output must be plain
+  prose/bullets only, no tables, no manually inserted line breaks — this
+  is what lets the digest attachment render correctly in iOS Quick Look
+  instead of requiring horizontal scroll.
+- `cli.py` — `argparse` wrapper around the above. `URGENT_CATEGORIES =
+  {"scam_phishing", "unusual_purchase"}` is the gate that decides which
+  `flag` calls fire an immediate ntfy push vs. get logged silently for the
+  next digest.
+
+### Fixture-based validation
+
+`fixtures/emails/*.json` includes two **real** phishing emails pulled from
+Patrice's live mailbox (not synthetic examples) — see the design spec's
+"Real examples informing this design" section for what makes each one a
+scam and why sender-domain trust alone doesn't catch either. Any change to
+`docs/agents/urgent-check.md`'s classification rules should be re-checked
+against all fixtures by hand (there's no automated harness for this — see
+Task 13 in the implementation plan for how the validation was originally
+done) to confirm the change doesn't break an existing correct
+classification while fixing whatever prompted the change.
+
+### Deployment model
+
+Two `launchd` jobs on Mike's Mac (`~/Library/LaunchAgents/com.mike.patricemonitor.*.plist`)
+invoke `scripts/run-agent.sh` on a schedule — every 3 hours for
+`urgent-check.md`, daily at 7am for `daily-digest.md`. `run-agent.sh` is
+deliberately platform-agnostic (sources `.env`, invokes headless
+`claude -p`, logs to `logs/`) so it can be reused by a systemd
+service+timer if this ever moves to a Linux server — keep new scheduling
+logic in that script, not in the plists, if that migration happens.
+
+`claude -p` runs with `--allowedTools` scoped to `Bash` plus the specific
+`mcp__Fastmail-Patrice__*` read tools the agent docs actually call, and
+`--disallowedTools Edit,Write,WebFetch,WebSearch,NotebookEdit`. Two things
+worth knowing if you change the agent docs: (1) MCP tools are denied by
+default in headless mode unless explicitly allowlisted — Bash is not
+(this account's settings already skip Bash permission prompts), so a new
+MCP tool call in the docs needs a matching addition to `run-agent.sh`'s
+`--allowedTools`; (2) the Fastmail-Patrice MCP connector only exposes
+read-only tools (search/read/list) — there is no send/delete/update/RSVP
+capability on it, which is a real safety boundary, not just a convention.
+
+### Known Fastmail MCP quirks
+
+`search_email`'s relative-date filter only supports day/week/month/year
+units (`after:1d`, not `after:90m`) — a bad unit is silently ignored
+rather than erroring, which turns a scoped search into an unbounded
+full-history scan. If you add a new time-windowed search anywhere, use
+day-granularity and lean on `is-processed` dedup rather than trying to get
+an exact window from the query string.
