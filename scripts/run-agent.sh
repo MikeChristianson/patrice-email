@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # Portable runner for a patrice_monitor scheduled agent.
 #
-# Invoked identically by launchd (macOS) today and, if this moves to a
-# Linux server later, a systemd service+timer calling this same script —
-# all the platform-specific scheduling glue stays out of this file.
+# Invoked identically by launchd (macOS) and systemd (server.smeghead) —
+# all the platform-specific scheduling glue stays out of this file. Status
+# lines and the captured run output go to stdout/stderr, which each
+# platform's own supervisor captures natively: launchd via the plist's
+# StandardOutPath/StandardErrorPath, systemd via the journal (with
+# rotation, unlike a hand-managed file).
 #
 # Usage: run-agent.sh <job-name> <agent-instructions-doc>
 #   job-name: short identifier used for logging and the failure-tracking
@@ -28,8 +31,10 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
 # launchd (and a systemd service without an explicit Environment=PATH=)
-# does not source shell rc files, so make sure uv/claude/curl are found.
-export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+# does not source shell rc files, so make sure uv/claude/curl are found
+# on both macOS (Homebrew) and server.smeghead (claude installed under
+# ~/.local/bin).
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 if [ ! -f .env ]; then
   echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) ${JOB_NAME}: .env not found in ${REPO_ROOT}, aborting" >&2
@@ -40,15 +45,11 @@ set -a
 source .env
 set +a
 
-LOG_DIR="$REPO_ROOT/logs"
-mkdir -p "$LOG_DIR"
-LOG_FILE="$LOG_DIR/${JOB_NAME}.log"
+echo "=== $(date -u +%Y-%m-%dT%H:%M:%SZ) starting ${JOB_NAME} (${AGENT_DOC}) ==="
 
-echo "=== $(date -u +%Y-%m-%dT%H:%M:%SZ) starting ${JOB_NAME} (${AGENT_DOC}) ===" >>"$LOG_FILE"
-
-# Captured separately from LOG_FILE (rather than appending directly) so
+# Captured to a temp file (rather than streamed straight to stdout) so
 # the JSON result blob for *this* run can be parsed back out afterward
-# without it being mixed in with every prior run already in the log.
+# without hunting for it inside everything else this run printed.
 RUN_OUTPUT="$(mktemp)"
 trap 'rm -f "$RUN_OUTPUT"' EXIT
 
@@ -62,24 +63,24 @@ claude -p "Read and follow the instructions in ${AGENT_DOC} exactly, from start 
 CLAUDE_EXIT=$?
 set -e
 
-cat "$RUN_OUTPUT" >>"$LOG_FILE"
+cat "$RUN_OUTPUT"
 
 # Best-effort: attach cost/duration/turns/permission-denials/etc to the
 # run_log row the agent's own record-run call already inserted. Never
 # fails the script — a run whose JSON result blob is missing or
 # malformed (e.g. claude crashed before printing it) just skips this.
-uv run python "$REPO_ROOT/scripts/record_run_metrics.py" "$JOB_NAME" "$RUN_OUTPUT" >>"$LOG_FILE" 2>&1 || true
+uv run python "$REPO_ROOT/scripts/record_run_metrics.py" "$JOB_NAME" "$RUN_OUTPUT" || true
 
 if [ "$CLAUDE_EXIT" -ne 0 ]; then
-  echo "=== $(date -u +%Y-%m-%dT%H:%M:%SZ) ${JOB_NAME} FAILED — claude exited ${CLAUDE_EXIT} before it could self-report ===" >>"$LOG_FILE"
+  echo "=== $(date -u +%Y-%m-%dT%H:%M:%SZ) ${JOB_NAME} FAILED — claude exited ${CLAUDE_EXIT} before it could self-report ===" >&2
   # The agent instructions normally call `record-run`/`check-failures`
   # themselves as their last steps. If claude itself crashed (bad
   # network, auth issue, etc.) it never got that far, so record the
   # failure here as a fallback and still run the 3-strikes check.
   uv run python -m patrice_monitor.cli record-run --job "$JOB_NAME" --status failure \
-    --error "claude -p exited ${CLAUDE_EXIT} (see ${LOG_FILE})" >>"$LOG_FILE" 2>&1 || true
-  uv run python -m patrice_monitor.cli check-failures --job "$JOB_NAME" --threshold 3 >>"$LOG_FILE" 2>&1 || true
+    --error "claude -p exited ${CLAUDE_EXIT}" || true
+  uv run python -m patrice_monitor.cli check-failures --job "$JOB_NAME" --threshold 3 || true
   exit "$CLAUDE_EXIT"
 fi
 
-echo "=== $(date -u +%Y-%m-%dT%H:%M:%SZ) ${JOB_NAME} completed ===" >>"$LOG_FILE"
+echo "=== $(date -u +%Y-%m-%dT%H:%M:%SZ) ${JOB_NAME} completed ==="

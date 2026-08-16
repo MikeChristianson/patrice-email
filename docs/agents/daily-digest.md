@@ -1,7 +1,8 @@
 # Daily Digest — Agent Instructions
 
-Run this once a day via the Fastmail-Patrice MCP connection. Working
-directory: `/Users/mike/src/patrice-email`.
+Run this once a day via the Fastmail-Patrice MCP connection. Your working
+directory is already set correctly by whoever invoked you — don't cd
+elsewhere.
 
 ## Steps
 

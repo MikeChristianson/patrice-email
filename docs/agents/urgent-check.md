@@ -1,8 +1,9 @@
 # Urgent Check — Agent Instructions (every 3 hours)
 
-Run this every 3 hours via the Fastmail-Patrice MCP connection. Working
-directory: `/Users/mike/src/patrice-email`. Run `patrice_monitor.cli`
-commands with `uv run python -m patrice_monitor.cli <subcommand> ...`.
+Run this every 3 hours via the Fastmail-Patrice MCP connection. Your
+working directory is already set correctly by whoever invoked you — don't
+cd elsewhere. Run `patrice_monitor.cli` commands with
+`uv run python -m patrice_monitor.cli <subcommand> ...`.
 
 ## Steps
 
