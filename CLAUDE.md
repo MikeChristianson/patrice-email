@@ -103,7 +103,7 @@ classification while fixing whatever prompted the change.
 ### Deployment model
 
 Runs on `server.smeghead` (Mike's home Linux server), at
-`/opt/patrice-email`, under two user-level systemd timers as `ekim`:
+`/opt/patrice-monitor`, under two user-level systemd timers as `ekim`:
 `patrice-monitor-urgent.timer` (every 3 hours) and
 `patrice-monitor-digest.timer` (daily at 7am). Unit files live in
 `deploy/systemd/` in this repo and are installed to
@@ -123,7 +123,7 @@ captured), which is the more reliable place to check what a run actually
 did.
 
 Deploys are `./scripts/deploy.sh` from a Mac checkout — an idempotent
-`rsync` to `/opt/patrice-email` followed by `uv sync` on the server.
+`rsync` to `/opt/patrice-monitor` followed by `uv sync` on the server.
 There's no git remote for this repo; rsync is the whole deploy mechanism.
 
 The Mac's `launchd` jobs
@@ -138,7 +138,7 @@ be fixed quickly): stop the server's timers first (`ssh server.smeghead
 patrice-monitor-digest.timer"`) so there's never a window with both
 machines live against the same mailbox. Copy the server's
 `patrice_monitor.db` back to the Mac (`scp
-server.smeghead:/opt/patrice-email/patrice_monitor.db
+server.smeghead:/opt/patrice-monitor/patrice_monitor.db
 /Users/mike/src/patrice-email/patrice_monitor.db`) so the Mac isn't
 working from a stale dedup watermark. Then re-enable the Mac jobs:
 `launchctl bootstrap gui/$(id -u)

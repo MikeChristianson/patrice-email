@@ -6,7 +6,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REMOTE_HOST="server.smeghead"
-REMOTE_DIR="/opt/patrice-email"
+REMOTE_DIR="/opt/patrice-monitor"
 
 if [ ! -f "$REPO_ROOT/.env" ]; then
   echo "refusing to deploy: no .env in $REPO_ROOT — rsync --delete would remove the server's" >&2

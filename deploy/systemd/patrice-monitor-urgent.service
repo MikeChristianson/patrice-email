@@ -4,5 +4,5 @@ Description=Patrice email monitor - urgent check
 [Service]
 Type=oneshot
 TimeoutStartSec=900
-WorkingDirectory=/opt/patrice-email
-ExecStart=/opt/patrice-email/scripts/run-agent.sh urgent docs/agents/urgent-check.md
+WorkingDirectory=/opt/patrice-monitor
+ExecStart=/opt/patrice-monitor/scripts/run-agent.sh urgent docs/agents/urgent-check.md
