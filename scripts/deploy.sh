@@ -8,12 +8,23 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REMOTE_HOST="server.smeghead"
 REMOTE_DIR="/opt/patrice-email"
 
+if [ ! -f "$REPO_ROOT/.env" ]; then
+  echo "refusing to deploy: no .env in $REPO_ROOT — rsync --delete would remove the server's" >&2
+  exit 1
+fi
+
 rsync -avz --delete \
   --exclude .venv \
   --exclude .git \
   --exclude __pycache__ \
   --exclude .pytest_cache \
   --exclude '*.db' \
+  --exclude .claude \
+  --exclude .superpowers \
   "$REPO_ROOT/" "$REMOTE_HOST:$REMOTE_DIR/"
 
-ssh "$REMOTE_HOST" "export PATH=\"\$HOME/.local/bin:\$PATH\" && cd $REMOTE_DIR && uv sync"
+ssh "$REMOTE_HOST" "export PATH=\"\$HOME/.local/bin:\$PATH\" && cd \"$REMOTE_DIR\" && uv sync"
+
+ssh "$REMOTE_HOST" "mkdir -p ~/.config/systemd/user && cp \"$REMOTE_DIR\"/deploy/systemd/*.service \"$REMOTE_DIR\"/deploy/systemd/*.timer ~/.config/systemd/user/ && systemctl --user daemon-reload"
+
+ssh "$REMOTE_HOST" "chmod 600 \"$REMOTE_DIR/.env\""

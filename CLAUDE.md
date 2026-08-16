@@ -114,7 +114,13 @@ this moved — it's deliberately platform-agnostic (sources `.env`, invokes
 headless `claude -p`) so the same script works under either supervisor.
 Status output goes to stdout/stderr rather than a hand-managed log file,
 so `journalctl --user -u patrice-monitor-<job>.service` is where to look
-for what a run actually did.
+for what a run actually did. Note: systemd 249 on this server silently
+drops the full JSON result line from the journal on longer runs — only
+the start/complete/FAILED markers reliably show up there. Per-run cost,
+duration, and a result summary are in the `run_log` table
+(`record_run_metrics.py` writes them independent of what the journal
+captured), which is the more reliable place to check what a run actually
+did.
 
 Deploys are `./scripts/deploy.sh` from a Mac checkout — an idempotent
 `rsync` to `/opt/patrice-email` followed by `uv sync` on the server.
@@ -125,6 +131,19 @@ The Mac's `launchd` jobs
 (`launchctl bootout`) but left in place as an inert fallback — see
 `docs/superpowers/specs/2026-08-16-linux-server-migration-design.md` for
 the migration rationale and cutover sequence.
+
+**Falling back to the Mac** (only if the server is down/broken and can't
+be fixed quickly): stop the server's timers first (`ssh server.smeghead
+"systemctl --user disable --now patrice-monitor-urgent.timer
+patrice-monitor-digest.timer"`) so there's never a window with both
+machines live against the same mailbox. Copy the server's
+`patrice_monitor.db` back to the Mac (`scp
+server.smeghead:/opt/patrice-email/patrice_monitor.db
+/Users/mike/src/patrice-email/patrice_monitor.db`) so the Mac isn't
+working from a stale dedup watermark. Then re-enable the Mac jobs:
+`launchctl bootstrap gui/$(id -u)
+~/Library/LaunchAgents/com.mike.patricemonitor.urgentcheck.plist` (and
+`.digest.plist`).
 
 `claude -p` runs with `--allowedTools` scoped to `Bash` plus the specific
 `mcp__Fastmail-Patrice__*` read tools the agent docs actually call, and

@@ -3,5 +3,6 @@ Description=Patrice email monitor - daily digest
 
 [Service]
 Type=oneshot
+TimeoutStartSec=900
 WorkingDirectory=/opt/patrice-email
 ExecStart=/opt/patrice-email/scripts/run-agent.sh digest docs/agents/daily-digest.md
