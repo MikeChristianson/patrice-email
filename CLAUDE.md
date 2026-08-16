@@ -34,7 +34,7 @@ The CLI itself (what the scheduled agents shell out to):
 uv run python -m patrice_monitor.cli <subcommand> ...
 ```
 
-Manually trigger a full agent run (same thing launchd runs on schedule):
+Manually trigger a full agent run (same thing the scheduled systemd timers run on server.smeghead):
 
 ```bash
 ./scripts/run-agent.sh urgent docs/agents/urgent-check.md
@@ -102,13 +102,29 @@ classification while fixing whatever prompted the change.
 
 ### Deployment model
 
-Two `launchd` jobs on Mike's Mac (`~/Library/LaunchAgents/com.mike.patricemonitor.*.plist`)
-invoke `scripts/run-agent.sh` on a schedule — every 3 hours for
-`urgent-check.md`, daily at 7am for `daily-digest.md`. `run-agent.sh` is
-deliberately platform-agnostic (sources `.env`, invokes headless
-`claude -p`, logs to `logs/`) so it can be reused by a systemd
-service+timer if this ever moves to a Linux server — keep new scheduling
-logic in that script, not in the plists, if that migration happens.
+Runs on `server.smeghead` (Mike's home Linux server), at
+`/opt/patrice-email`, under two user-level systemd timers as `ekim`:
+`patrice-monitor-urgent.timer` (every 3 hours) and
+`patrice-monitor-digest.timer` (daily at 7am). Unit files live in
+`deploy/systemd/` in this repo and are installed to
+`~/.config/systemd/user/` on the server; `loginctl enable-linger ekim` is
+what lets them run without an active login session. Both invoke
+`scripts/run-agent.sh`, the same script that ran on Mike's Mac before
+this moved — it's deliberately platform-agnostic (sources `.env`, invokes
+headless `claude -p`) so the same script works under either supervisor.
+Status output goes to stdout/stderr rather than a hand-managed log file,
+so `journalctl --user -u patrice-monitor-<job>.service` is where to look
+for what a run actually did.
+
+Deploys are `./scripts/deploy.sh` from a Mac checkout — an idempotent
+`rsync` to `/opt/patrice-email` followed by `uv sync` on the server.
+There's no git remote for this repo; rsync is the whole deploy mechanism.
+
+The Mac's `launchd` jobs
+(`~/Library/LaunchAgents/com.mike.patricemonitor.*.plist`) are disabled
+(`launchctl bootout`) but left in place as an inert fallback — see
+`docs/superpowers/specs/2026-08-16-linux-server-migration-design.md` for
+the migration rationale and cutover sequence.
 
 `claude -p` runs with `--allowedTools` scoped to `Bash` plus the specific
 `mcp__Fastmail-Patrice__*` read tools the agent docs actually call, and
