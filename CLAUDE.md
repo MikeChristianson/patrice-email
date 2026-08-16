@@ -16,6 +16,12 @@ This is a sensitive, personal caregiving context, not a generic side
 project — treat Patrice as family, not a "user" or "subject," when writing
 code, commit messages, or docs that describe her.
 
+Naming note: the repo directory (`patrice-email`) is the one holdout —
+the Python package, `pyproject.toml`'s project name, the systemd units,
+and the server install path all use "patrice-monitor" instead. Left as
+mismatched deliberately; renaming the repo directory touches things
+outside git's view and wasn't worth the churn.
+
 ## Commands
 
 All commands run through `uv` (dependency management, no manual venv):
@@ -90,15 +96,15 @@ or `daily-digest.md`, not Python — there is no classifier in code to patch.
 
 ### Fixture-based validation
 
-`fixtures/emails/*.json` includes two **real** phishing emails pulled from
-Patrice's live mailbox (not synthetic examples) — see the design spec's
-"Real examples informing this design" section for what makes each one a
-scam and why sender-domain trust alone doesn't catch either. Any change to
+`fixtures/emails/*.json` includes three **real** phishing emails pulled
+from Patrice's live mailbox (not synthetic examples) — see the design
+spec's "Real examples informing this design" section and
+`fixtures/emails/README.md` for what makes each one a scam and why
+sender-domain trust alone doesn't catch them. Any change to
 `docs/agents/urgent-check.md`'s classification rules should be re-checked
-against all fixtures by hand (there's no automated harness for this — see
-Task 13 in the implementation plan for how the validation was originally
-done) to confirm the change doesn't break an existing correct
-classification while fixing whatever prompted the change.
+against all fixtures by hand (there's no automated harness for this) to
+confirm the change doesn't break an existing correct classification while
+fixing whatever prompted the change.
 
 ### Deployment model
 
@@ -109,28 +115,27 @@ Runs on `server.smeghead` (Mike's home Linux server), at
 `deploy/systemd/` in this repo and are installed to
 `~/.config/systemd/user/` on the server; `loginctl enable-linger ekim` is
 what lets them run without an active login session. Both invoke
-`scripts/run-agent.sh`, the same script that ran on Mike's Mac before
-this moved — it's deliberately platform-agnostic (sources `.env`, invokes
-headless `claude -p`) so the same script works under either supervisor.
-Status output goes to stdout/stderr rather than a hand-managed log file,
-so `journalctl --user -u patrice-monitor-<job>.service` is where to look
-for what a run actually did. Note: systemd 249 on this server silently
-drops the full JSON result line from the journal on longer runs — only
-the start/complete/FAILED markers reliably show up there. Per-run cost,
-duration, and a result summary are in the `run_log` table
+`scripts/run-agent.sh`, which is deliberately platform-agnostic (sources
+`.env`, invokes headless `claude -p`, writes status to stdout/stderr) so
+the identical script works here under systemd and on the Mac fallback
+below under launchd. `journalctl --user -u patrice-monitor-<job>.service`
+is where to look for what a run did — though systemd 249 on this server
+silently drops the full JSON result line from the journal on longer runs
+(only the start/complete/FAILED markers reliably show up). Per-run cost,
+duration, and a result summary are always in the `run_log` table instead
 (`record_run_metrics.py` writes them independent of what the journal
-captured), which is the more reliable place to check what a run actually
-did.
+captured), which is the more reliable place to check.
 
 Deploys are `./scripts/deploy.sh` from a Mac checkout — an idempotent
-`rsync` to `/opt/patrice-monitor` followed by `uv sync` on the server.
-There's no git remote for this repo; rsync is the whole deploy mechanism.
+`rsync` to `/opt/patrice-monitor`, followed by `uv sync` and a systemd
+`daemon-reload` on the server. There's no git remote for this repo;
+rsync is the whole deploy mechanism.
 
-The Mac's `launchd` jobs
-(`~/Library/LaunchAgents/com.mike.patricemonitor.*.plist`) are disabled
-(`launchctl bootout`) but left in place as an inert fallback — see
+Mac fallback: `~/Library/LaunchAgents/com.mike.patricemonitor.*.plist`
+are configured and ready, but disabled (`launchctl bootout`) — the
+server is the sole live system. See
 `docs/superpowers/specs/2026-08-16-linux-server-migration-design.md` for
-the migration rationale and cutover sequence.
+the full design rationale.
 
 **Falling back to the Mac** (only if the server is down/broken and can't
 be fixed quickly): stop the server's timers first (`ssh server.smeghead

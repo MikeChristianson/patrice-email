@@ -22,8 +22,8 @@ check and flags four things:
   call this number" messages, or scams that hide their real payload
   somewhere unusual (like a fake AWS notification with the scam text
   buried in a technical field most people would never notice) so they
-  slip past normal spam filters. Two of the examples it was tuned against
-  are real phishing emails that were actually sitting in her inbox.
+  slip past normal spam filters. The examples it's tuned against are real
+  phishing emails found in her own inbox, not made-up cases.
 - **Unusual purchases.** A receipt or order confirmation over $100, or
   from a store/sender it's never seen associated with her before.
 - **Important mail**, rolled into one daily summary: things like doctor's
@@ -59,10 +59,10 @@ for you too, ask Mike — it wasn't hard to add, just wasn't needed yet.
 - It's not a substitute for a phone call. It catches specific, concrete
   problems — it doesn't know how she's actually doing.
 
-## A couple of real examples it was built around
+## A few real examples it was built around
 
-Two phishing emails were actually sitting in her inbox when this was set
-up:
+Three phishing emails found in her actual inbox are what this system is
+tuned to catch:
 
 1. An email claiming to be a "final order notice," from a random Gmail
    address, addressed to a name that wasn't even hers, with no real order
@@ -73,16 +73,23 @@ up:
    really did come from Amazon's systems) but had scam text — a fake
    $490 charge and a phone number to call — hidden in a technical field
    most spam filters and most people would never think to check.
+3. A garbled "invoice created" notification with almost no real content
+   — gibberish in the body, addressed to a name that isn't hers even
+   though it landed in her inbox. The kind of low-effort probe that
+   checks whether an address is live rather than trying to extract
+   anything on its own — a sign the address is already circulating on
+   scam lists.
 
-Both are the kind of thing that's easy for a person to miss, especially
-someone already dealing with memory issues, and this system now checks
-for exactly these patterns.
+All three are the kind of thing that's easy for a person to miss,
+especially someone already dealing with memory issues, and this system
+checks for exactly these patterns.
 
 ## Current status
 
-- Running automatically, checking roughly every 3 hours, with a daily
-  summary each morning.
-- Built and being watched closely in its early days — if something looks
-  off (a false alarm, a missed alert, anything that seems wrong), let
-  Mike know. It's meant to get more trustworthy over time, not to be
-  perfect on day one.
+- Running automatically on a dedicated home server, checking roughly
+  every 3 hours with a daily summary each morning. It doesn't depend on
+  Mike's laptop being on or connected to anything.
+- Still fairly new, and being watched closely — if something looks off
+  (a false alarm, a missed alert, anything that seems wrong), let Mike
+  know. It's meant to get more trustworthy over time, not to be perfect
+  on day one.
