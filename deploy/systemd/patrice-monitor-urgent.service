@@ -1,0 +1,7 @@
+[Unit]
+Description=Patrice email monitor - urgent check
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/patrice-email
+ExecStart=/opt/patrice-email/scripts/run-agent.sh urgent docs/agents/urgent-check.md

@@ -1,0 +1,7 @@
+[Unit]
+Description=Patrice email monitor - daily digest
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/patrice-email
+ExecStart=/opt/patrice-email/scripts/run-agent.sh digest docs/agents/daily-digest.md
