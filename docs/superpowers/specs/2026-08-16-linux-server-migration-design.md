@@ -84,13 +84,23 @@ mostly plumbing, not a rethink of the system.
   rejected as scope creep for a deployment task) or accepting that risk. The
   sequencing below guarantees the Mac is inert before the server ever
   processes anything for real.
-- **Mac cleanup**: `launchctl bootout` both jobs once the server is
-  confirmed working. Plists and the repo checkout stay in place, unused —
-  cheap to revert if the server has problems, cheap to delete later once
-  trusted.
+- **Mac cleanup**: `launchctl bootout` both jobs early in the cutover
+  (step 2 below), before the server ever touches the mailbox for real —
+  not after the server is confirmed working. Doing it early is what
+  guarantees there's no window where both machines are live against the
+  same inbox; waiting until "confirmed working" would reopen exactly the
+  double-alert risk this decision exists to avoid. Plists and the repo
+  checkout stay in place, unused — cheap to revert if the server has
+  problems, cheap to delete later once trusted.
 
 ## New/changed files
 
+- `docs/agents/urgent-check.md` + `daily-digest.md` (changed) — drop the
+  hardcoded `Working directory: /Users/mike/src/patrice-email` line from
+  each. `run-agent.sh` already tells `claude -p` its working directory
+  dynamically (`Your working directory is already ${REPO_ROOT}`); the
+  hardcoded line in the docs is redundant on the Mac and actively wrong
+  once the working directory is `/opt/patrice-email` on the server.
 - `scripts/deploy.sh` (new) — `rsync`s the repo to
   `server.smeghead:/opt/patrice-email/` (excludes `.venv/`, `.git/`,
   `__pycache__/`, `.pytest_cache/`, `*.db`; includes `.env`, since its
