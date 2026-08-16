@@ -21,6 +21,7 @@ rsync -avz --delete \
   --exclude '*.db' \
   --exclude .claude \
   --exclude .superpowers \
+  --exclude logs \
   "$REPO_ROOT/" "$REMOTE_HOST:$REMOTE_DIR/"
 
 ssh "$REMOTE_HOST" "export PATH=\"\$HOME/.local/bin:\$PATH\" && cd \"$REMOTE_DIR\" && uv sync"
