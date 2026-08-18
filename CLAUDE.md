@@ -111,7 +111,8 @@ fixing whatever prompted the change.
 Runs on `server.smeghead` (Mike's home Linux server), at
 `/opt/patrice-monitor`, under two user-level systemd timers as `ekim`:
 `patrice-monitor-urgent.timer` (every 3 hours) and
-`patrice-monitor-digest.timer` (daily at 7am). Unit files live in
+`patrice-monitor-digest.timer` (daily at 8pm, ±15min randomized
+delay). Unit files live in
 `deploy/systemd/` in this repo and are installed to
 `~/.config/systemd/user/` on the server; `loginctl enable-linger ekim` is
 what lets them run without an active login session. Both invoke

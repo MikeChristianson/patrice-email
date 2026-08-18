@@ -1,8 +1,9 @@
 [Unit]
-Description=Run patrice-monitor-digest daily at 7am
+Description=Run patrice-monitor-digest daily at 8pm
 
 [Timer]
-OnCalendar=*-*-* 07:00:00
+OnCalendar=*-*-* 20:00:00
+RandomizedDelaySec=15min
 Persistent=true
 
 [Install]
