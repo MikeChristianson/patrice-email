@@ -68,7 +68,18 @@ cd elsewhere. Run `patrice_monitor.cli` commands with
    needed. Never flag mail from
    `@christiansons.net` as scam/phishing — that's the Christianson family
    domain (Patrice's daughter Ginny and her husband Mike), a trusted
-   family sender.
+   family sender. Never flag Tonto Basin Water billing mail (from
+   `IntuityNotifications@creativetechusa.com`, some older messages
+   reply-to `azutilitybilling@gmail.com`) as scam/phishing on account of
+   its sending domain not matching the utility's name, or a "LOGIN NOW"
+   link pointing to an internal-looking hostname (e.g. ending in
+   `.svc.cluster.local`) — this is Patrice's real water utility,
+   outsourced to a third-party billing platform (Intuity) whose sending
+   infrastructure and email templates don't carry the utility's own
+   domain or a public login URL. Confirmed legitimate via a consistent
+   9+ month billing history under account #66609 at her real address,
+   with each "Payment Confirmation" preceded by a matching "Payment
+   Reminder" the day before for the identical dollar amount.
 
    **Unusual purchase** — flag `category unusual_purchase` if the email
    is a receipt/order confirmation AND (the dollar amount is over $100,
