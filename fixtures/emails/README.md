@@ -11,5 +11,10 @@ Patrice's mailbox (the first two on 2026-08-01, see the design spec's
 "Real examples informing this design" section; the third — a garbled,
 near-content-free "invoice created" spam probe with a mismatched sender
 and `to:`-header addressee — added 2026-08-01 after the system went
-live). The rest are synthetic negative cases covering categories that
-must NOT be flagged as scams.
+live). `legit_tonto_basin_water.json` is also real (2026-09-01) — a
+genuine utility Payment Confirmation that got misflagged as
+`scam_phishing` on its sending-domain mismatch and an internal-looking
+`.svc.cluster.local` login link; added after Mike confirmed it as a
+false positive, to guard the `urgent-check.md` exemption for this
+sender against regression. The rest are synthetic negative cases
+covering categories that must NOT be flagged as scams.

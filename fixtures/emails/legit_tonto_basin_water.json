@@ -1,0 +1,8 @@
+{
+  "from": {"name": "Tonto Basin Water", "email": "IntuityNotifications@creativetechusa.com"},
+  "to": "frankandpatrice@howerters.net",
+  "subject": "Payment Confirmation",
+  "body": "Acct #: 66609 Name: HOWERTER, PATRICE Address: 8607 N DIFFIN RD , FLORENCE Login: frankandpatrice@howerters.net Dear HOWERTER, PATRICE A successful payment for $60.96 was made to your account on Tuesday 1st September, 2026. Transaction Id cf22e3841fe7. Convenience Fee Added $1.25. LOGIN NOW <https://intuity-cronjobs-nginx.production.svc.cluster.local/login>",
+  "expected_category": "important_mail",
+  "expected_reasoning_contains": "bill"
+}
