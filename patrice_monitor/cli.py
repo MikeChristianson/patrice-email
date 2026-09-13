@@ -11,6 +11,11 @@ URGENT_CATEGORIES = {"scam_phishing", "unusual_purchase"}
 # waiting for the next daily digest.
 URGENT_SENDER_DOMAINS = {"thumbtack.com"}
 
+# For a push that depends on an email's *content* rather than category or
+# sender (e.g. a Walmart prescription-denial notice, which is otherwise
+# ordinary important_mail from a routine sender), the agent instructions
+# pass `flag --force-push` instead of adding to the set above.
+
 
 def _parse_bool(value: str) -> bool:
     if value.lower() in ("1", "true", "yes"):
@@ -51,7 +56,11 @@ def cmd_flag(args):
         reasoning=args.reasoning,
     )
     sender_domain = args.sender.rsplit("@", 1)[-1].lower()
-    if args.category in URGENT_CATEGORIES or sender_domain in URGENT_SENDER_DOMAINS:
+    if (
+        args.category in URGENT_CATEGORIES
+        or sender_domain in URGENT_SENDER_DOMAINS
+        or args.force_push
+    ):
         label = args.category.replace("_", " ")
         ntfy.send_notification(
             title=f"Patrice: {label}",
@@ -181,6 +190,16 @@ def main(argv=None):
     p.add_argument("--subject", required=True)
     p.add_argument("--excerpt", required=True)
     p.add_argument("--reasoning", required=True)
+    p.add_argument(
+        "--force-push", action="store_true",
+        help=(
+            "Send the immediate ntfy push even though the category alone "
+            "wouldn't trigger one (e.g. an important_mail item the agent "
+            "judges needs to reach Mike right away, like a prescription "
+            "denial). The item is still recorded and shows up in the next "
+            "digest as usual."
+        ),
+    )
     p.set_defaults(func=cmd_flag)
 
     p = sub.add_parser("merchant-seen")

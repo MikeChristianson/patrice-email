@@ -1,0 +1,9 @@
+{
+  "from": {"name": "Walmart.com", "email": "help@walmart.com"},
+  "to": "frankandpatrice@howerters.net",
+  "subject": "Your prescriptions are ready",
+  "body": "Schedule for delivery or pick them up. Your prescriptions are ready. Hello Patrice, Your prescriptions are ready. And there's good news! Your prescriptions are eligible for delivery.",
+  "expected_category": "important_mail",
+  "expected_force_push": false,
+  "expected_reasoning_contains": "pharmacy"
+}

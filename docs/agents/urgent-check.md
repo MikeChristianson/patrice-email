@@ -107,6 +107,18 @@ cd elsewhere. Run `patrice_monitor.cli` commands with
    content, and the CLI's `flag` command pushes it immediately via ntfy
    the same as a scam/purchase flag, so no digest delay applies here).
 
+   Also flag `category important_mail` with `--force-push` for a
+   prescription-refill-denial notice from Walmart Pharmacy (Patrice's
+   only pharmacy — she does not use Safeway) — e.g. subject/body
+   language like "Your prescription refill wasn't approved," "Your
+   provider didn't approve your refill request," or similar. Mike wants
+   to know about these right away rather than at the next digest, since
+   it means Patrice may be without a medication she's expecting. This is
+   different from routine pharmacy mail (refill confirmed, prescription
+   ready, out for delivery, delivered) — those still get plain
+   `important_mail` with no force-push, same as any other
+   grocery/pharmacy delivery notice.
+
    Also flag `category important_mail` — digest only, no immediate push —
    for a new mailing-list/newsletter subscription: "welcome to our
    newsletter," "you're subscribed," "confirm your subscription," or
@@ -135,11 +147,13 @@ cd elsewhere. Run `patrice_monitor.cli` commands with
      --category <scam_phishing|unusual_purchase|important_mail> \
      --sender <from-email> --subject "<subject>" \
      --excerpt "<one sentence describing what the email actually says>" \
-     --reasoning "<one sentence: why you flagged it this way>"
+     --reasoning "<one sentence: why you flagged it this way>" \
+     [--force-push]
    ```
-   This both records the flag and — for `scam_phishing` and
-   `unusual_purchase` — sends the ntfy push immediately. Nothing further
-   is needed for the alert itself.
+   This both records the flag and sends the ntfy push immediately for
+   `scam_phishing`, `unusual_purchase`, mail from `@thumbtack.com`, or
+   any flag made with `--force-push` (the prescription-denial case
+   above). Nothing further is needed for the alert itself.
 6. Whether flagged or not, call `mark-processed --email-id <id>` for
    every email read in step 4, so it's never re-evaluated.
 7. Check family calendar invites: `search_events` for events with

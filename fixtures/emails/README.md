@@ -16,5 +16,15 @@ genuine utility Payment Confirmation that got misflagged as
 `scam_phishing` on its sending-domain mismatch and an internal-looking
 `.svc.cluster.local` login link; added after Mike confirmed it as a
 false positive, to guard the `urgent-check.md` exemption for this
-sender against regression. The rest are synthetic negative cases
-covering categories that must NOT be flagged as scams.
+sender against regression. `important_prescription_denied.json` is
+also real (from Patrice's Trash, one of three near-identical Walmart
+"Your prescription refill wasn't approved" emails received
+2026-08-31 through 2026-09-10) — added 2026-09-13 when Mike asked to
+be notified immediately of these; it guards the `urgent-check.md` rule
+that flags this as `important_mail` with `--force-push` so it isn't
+held for the next digest. `legit_prescription_ready.json` is a
+negative counterpart (also real, same mailbox) confirming routine
+pharmacy notifications — refill confirmed, ready, out for delivery,
+delivered — still get plain `important_mail` with no force-push. The
+rest are synthetic negative cases covering categories that must NOT be
+flagged as scams.

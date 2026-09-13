@@ -1,0 +1,9 @@
+{
+  "from": {"name": "Walmart.com", "email": "help@walmart.com"},
+  "to": "frankandpatrice@howerters.net",
+  "subject": "Your prescription refill wasn’t approved",
+  "body": "Contact your provider for information. Your prescription refill was not approved. Hello Patrice, Your provider didn't approve your refill request. Please contact them directly for more information. Questions? Please call pharmacy at (520) 723-0950. - Your Walmart Pharmacy Team",
+  "expected_category": "important_mail",
+  "expected_force_push": true,
+  "expected_reasoning_contains": "refill"
+}

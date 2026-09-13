@@ -58,6 +58,23 @@ def test_flag_important_mail_does_not_call_curl(env, monkeypatch):
         mock_run.assert_not_called()
 
 
+def test_flag_important_mail_with_force_push_calls_curl_in_process(env, monkeypatch):
+    # Prescription-denial notices are important_mail (not scam/purchase) but
+    # still need an immediate push, via --force-push rather than category.
+    monkeypatch.setenv("DB_PATH", env["DB_PATH"])
+    monkeypatch.setenv("NTFY_TOPIC", env["NTFY_TOPIC"])
+    with patch("patrice_monitor.ntfy.subprocess.run") as mock_run:
+        mock_run.return_value.returncode = 0
+        mock_run.return_value.stderr = ""
+        cli.main([
+            "flag", "--email-id", "e5", "--category", "important_mail",
+            "--sender", "help@walmart.com", "--subject", "Your prescription refill wasn't approved",
+            "--excerpt", "excerpt", "--reasoning", "prescription refill denied",
+            "--force-push",
+        ])
+        mock_run.assert_called_once()
+
+
 def test_flag_scam_phishing_calls_curl_in_process(env, monkeypatch):
     # Mirror image of the important_mail case above: verifies the
     # URGENT_CATEGORIES gating actually fires ntfy for scam_phishing,
