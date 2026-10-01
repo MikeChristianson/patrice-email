@@ -25,6 +25,11 @@ that flags this as `important_mail` with `--force-push` so it isn't
 held for the next digest. `legit_prescription_ready.json` is a
 negative counterpart (also real, same mailbox) confirming routine
 pharmacy notifications — refill confirmed, ready, out for delivery,
-delivered — still get plain `important_mail` with no force-push. The
+delivered — still get plain `important_mail` with no force-push.
+`legit_talkspace_session_booked.json` is also real (2026-09-30, one of
+four booking emails that arrived within minutes of each other) — added
+when Mike asked to keep routine Talkspace booking/reminder mail out of
+the digest; it guards the `urgent-check.md` exemption that leaves these
+unflagged even though they'd otherwise count as appointment mail. The
 rest are synthetic negative cases covering categories that must NOT be
 flagged as scams.

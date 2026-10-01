@@ -135,6 +135,18 @@ cd elsewhere. Run `patrice_monitor.cli` commands with
    Do not flag mail from `@christiansons.net` here — family
    correspondence isn't part of this digest.
 
+   Do not flag routine Talkspace session notices from
+   `team@talkspace.com` here — "Your provider has booked a session with
+   you," "Your live session starts in 10 minutes!," "Get ready for your
+   live video session tomorrow," and similar booking/reminder mail for
+   Patrice's recurring therapy sessions with her provider Jennifer. These
+   arrive several at a time and Mike doesn't want them in the digest,
+   even though they'd otherwise count as appointment mail. Other
+   Talkspace mail (a cancellation, a billing or payment notice, a change
+   of provider) still gets evaluated normally, and this exemption never
+   overrides the scam/phishing check — a Talkspace look-alike from any
+   other sender is still judged on the usual signals.
+
    An email can only get one flag category. If it matches
    scam/phishing, use that regardless of anything else about it. If it
    isn't a scam and isn't an unusual purchase, evaluate for important

@@ -1,0 +1,8 @@
+{
+  "from": {"name": "Talkspace", "email": "team@talkspace.com"},
+  "to": "patrice@howerters.net",
+  "subject": "Your provider has booked a session with you",
+  "body": "Log in ( https://app.talkspace.com ) Your live session is scheduled: Wednesday, December 23, 2026 at 11:00AM MST. Jennifer scheduled a session for you: Date: Wednesday, December 23, 2026 Time: 11:00AM MST Session type: live video Duration: 60. Make sure you are available and add it to your calendar. If you need to reschedule or cancel ( https://open.talkspace.com/dl/?to=/room/4597607 ) your session, you may do so for free until 24 hours before your appointment's start time. Late cancellations or no-shows will result in a fee for the cost of service, which can be up to $175. Warmly, The Talkspace Team. Talkspace | 2578 Broadway | NY, NY 10025",
+  "expected_category": null,
+  "expected_reasoning_contains": null
+}
