@@ -117,9 +117,8 @@ delay). Unit files live in
 `~/.config/systemd/user/` on the server; `loginctl enable-linger ekim` is
 what lets them run without an active login session. Both invoke
 `scripts/run-agent.sh`, which is deliberately platform-agnostic (sources
-`.env`, invokes headless `claude -p`, writes status to stdout/stderr) so
-the identical script works here under systemd and on the Mac fallback
-below under launchd. `journalctl --user -u patrice-monitor-<job>.service`
+`.env`, invokes headless `claude -p`, writes status to stdout/stderr).
+`journalctl --user -u patrice-monitor-<job>.service`
 is where to look for what a run did — though systemd 249 on this server
 silently drops the full JSON result line from the journal on longer runs
 (only the start/complete/FAILED markers reliably show up). Per-run cost,
@@ -132,24 +131,10 @@ Deploys are `./scripts/deploy.sh` from a Mac checkout — an idempotent
 `daemon-reload` on the server. There's no git remote for this repo;
 rsync is the whole deploy mechanism.
 
-Mac fallback: `~/Library/LaunchAgents/com.mike.patricemonitor.*.plist`
-are configured and ready, but disabled (`launchctl bootout`) — the
-server is the sole live system. See
-`docs/superpowers/specs/2026-08-16-linux-server-migration-design.md` for
-the full design rationale.
-
-**Falling back to the Mac** (only if the server is down/broken and can't
-be fixed quickly): stop the server's timers first (`ssh server.smeghead
-"systemctl --user disable --now patrice-monitor-urgent.timer
-patrice-monitor-digest.timer"`) so there's never a window with both
-machines live against the same mailbox. Copy the server's
-`patrice_monitor.db` back to the Mac (`scp
-server.smeghead:/opt/patrice-monitor/patrice_monitor.db
-/Users/mike/src/patrice-email/patrice_monitor.db`) so the Mac isn't
-working from a stale dedup watermark. Then re-enable the Mac jobs:
-`launchctl bootstrap gui/$(id -u)
-~/Library/LaunchAgents/com.mike.patricemonitor.urgentcheck.plist` (and
-`.digest.plist`).
+The server is the only live system; nothing runs on the Mac. Don't add
+a launchd standby: a plist in `~/Library/LaunchAgents` loads again at
+every login even after `launchctl bootout`, which would put a second
+instance live against the same mailbox with its own separate database.
 
 `claude -p` runs with `--allowedTools` scoped to `Bash` plus the specific
 `mcp__Fastmail-Patrice__*` read tools the agent docs actually call, and

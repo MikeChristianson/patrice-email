@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
 # Portable runner for a patrice_monitor scheduled agent.
 #
-# Invoked identically by launchd (macOS) and systemd (server.smeghead) —
-# all the platform-specific scheduling glue stays out of this file. Status
-# lines and the captured run output go to stdout/stderr, which each
-# platform's own supervisor captures natively: launchd via the plist's
-# StandardOutPath/StandardErrorPath, systemd via the journal (with
-# rotation, unlike a hand-managed file).
+# Invoked by the systemd timers on server.smeghead — all the
+# platform-specific scheduling glue stays out of this file. Status lines
+# and the captured run output go to stdout/stderr, which systemd captures
+# in the journal (with rotation, unlike a hand-managed file).
 #
 # Usage: run-agent.sh <job-name> <agent-instructions-doc>
 #   job-name: short identifier used for logging and the failure-tracking
