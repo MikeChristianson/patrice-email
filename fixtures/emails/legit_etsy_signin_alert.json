@@ -1,0 +1,8 @@
+{
+  "from": {"name": "Etsy", "email": "noreply@mail.etsy.com"},
+  "to": "frankandpatrice@howerters.net",
+  "subject": "patriceh, did you recently sign into Etsy?",
+  "body": "A new device or browser was used to sign into your account. Hello patriceh, Did you just sign into Etsy from the following device and/or browser? Device: MobileWeb 18 on iPhone OS 18",
+  "expected_category": null,
+  "expected_reasoning_contains": null
+}

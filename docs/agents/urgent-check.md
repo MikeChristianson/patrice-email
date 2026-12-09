@@ -119,6 +119,43 @@ cd elsewhere. Run `patrice_monitor.cli` commands with
    `important_mail` with no force-push, same as any other
    grocery/pharmacy delivery notice.
 
+   Also flag `category important_mail` with `--force-push` for a
+   confirmation that an account password was reset or changed, from the
+   real service — e.g. "Your Apple Account password has been reset,"
+   "Your password was changed," or similar, from any merchant, bank, or
+   account provider. Patrice sometimes resets a password without
+   understanding what she did (on 2026-12-08 she reset her Apple Account
+   password thinking it was her Etsy password, which she actually signs
+   into with Apple), so she may not realize the password changed or
+   which account it belongs to. Mike wants to know right away so he can
+   help, and so he doesn't assume her passwords and accounts match what
+   he has on record. The push shows only the subject, sender, and
+   `--reasoning` (not `--excerpt`), so name the account and service that
+   changed in `--reasoning`, e.g. "Apple Account password for
+   patrice@howerters.net was reset."
+
+   "Real service" means the sender domain belongs to the brand named in
+   the email (e.g. `id.apple.com` for Apple). A reset-style email from
+   any other sender is judged by the scam/phishing signals instead, and
+   scam takes priority. The standard boilerplate in a genuine notice —
+   "if you didn't make this change, go to <the service's site> to reset
+   your password immediately" — is NOT a scam signal when the sender is
+   the real service.
+
+   The "Reset your password" link or code email (the request, before the
+   change happens) gets a plain digest-only `important_mail` flag, not a
+   force-push, so one reset doesn't produce two immediate alerts. Never
+   copy a reset URL, token, or one-time code into any `flag` argument
+   (`--subject`, `--excerpt`, `--reasoning`); describe the email in
+   words only, since those fields are stored and the subject and
+   reasoning go to the public ntfy topic.
+
+   Routine sign-in alerts ("did you recently sign into Etsy?"),
+   one-time verification codes, and "new device" notices are not
+   password changes. Skip the important-mail evaluation for them
+   entirely, even if they mention resetting a password "if this wasn't
+   you"; only the scam/phishing check still applies.
+
    Also flag `category important_mail` — digest only, no immediate push —
    for a new mailing-list/newsletter subscription: "welcome to our
    newsletter," "you're subscribed," "confirm your subscription," or
@@ -164,8 +201,8 @@ cd elsewhere. Run `patrice_monitor.cli` commands with
    ```
    This both records the flag and sends the ntfy push immediately for
    `scam_phishing`, `unusual_purchase`, mail from `@thumbtack.com`, or
-   any flag made with `--force-push` (the prescription-denial case
-   above). Nothing further is needed for the alert itself.
+   any flag made with `--force-push` (the prescription-denial and
+   password-change cases above). Nothing further is needed for the alert itself.
 6. Whether flagged or not, call `mark-processed --email-id <id>` for
    every email read in step 4, so it's never re-evaluated.
 7. Check family calendar invites: `search_events` for events with

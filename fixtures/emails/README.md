@@ -30,6 +30,16 @@ delivered — still get plain `important_mail` with no force-push.
 four booking emails that arrived within minutes of each other) — added
 when Mike asked to keep routine Talkspace booking/reminder mail out of
 the digest; it guards the `urgent-check.md` exemption that leaves these
-unflagged even though they'd otherwise count as appointment mail. The
-rest are synthetic negative cases covering categories that must NOT be
+unflagged even though they'd otherwise count as appointment mail.
+
+`important_apple_password_reset.json` and `legit_etsy_signin_alert.json`
+are also real (2026-12-08): Patrice reset her Apple Account password
+thinking it was her Etsy password (she signs into Etsy with Apple). The
+first guards the `urgent-check.md` rule that force-pushes password-change
+confirmations as `important_mail`; its "reset your password immediately"
+boilerplate must not trip the scam check. The second is a routine Etsy
+sign-in alert from the same day, which must get no flag at all (neither
+scam nor important mail).
+
+The rest are synthetic negative cases covering categories that must NOT be
 flagged as scams.
