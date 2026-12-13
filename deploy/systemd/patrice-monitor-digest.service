@@ -1,8 +1,17 @@
 [Unit]
 Description=Patrice email monitor - daily digest
+OnFailure=ntfy-notifier@%N.service
 
 [Service]
 Type=oneshot
 TimeoutStartSec=900
 WorkingDirectory=/opt/patrice-monitor
 ExecStart=/opt/patrice-monitor/scripts/run-agent.sh digest docs/agents/daily-digest.md
+
+# Light sandboxing. No ProtectSystem: the job writes to the repo, ~/.cache/uv
+# and ~/.claude, and a wrong guess would break a paid claude run.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes

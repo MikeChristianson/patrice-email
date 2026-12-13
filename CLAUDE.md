@@ -126,6 +126,16 @@ duration, and a result summary are always in the `run_log` table instead
 (`record_run_metrics.py` writes them independent of what the journal
 captured), which is the more reliable place to check.
 
+Both services set `OnFailure=ntfy-notifier@%N.service` and a light
+sandbox (`NoNewPrivileges`, `PrivateTmp`, `ProtectKernel*`,
+`ProtectControlGroups`; no `ProtectSystem`, because the job writes to the
+repo, `~/.cache/uv` and `~/.claude`). `ntfy-notifier@.service` is **not in
+this repo**: it's a host-wide template at
+`~/.config/systemd/user/ntfy-notifier@.service` on the server, reading its
+topic from `~/.config/ntfy-notifier.env` (mode 600). `deploy.sh` doesn't
+install either file, so on a rebuilt server the `OnFailure=` line would
+point at nothing and failures would go unreported.
+
 Deploys are `./scripts/deploy.sh` from a Mac checkout — an idempotent
 `rsync` to `/opt/patrice-monitor`, followed by `uv sync` and a systemd
 `daemon-reload` on the server. There's no git remote for this repo;
