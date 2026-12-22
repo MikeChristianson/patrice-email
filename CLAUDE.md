@@ -70,11 +70,12 @@ or `daily-digest.md`, not Python — there is no classifier in code to patch.
 - `config.py` — reads `NTFY_TOPIC` and `DB_PATH` from the environment
   (`.env`, gitignored, never committed — see `.env.example`).
 - `db.py` — SQLite schema (`init_db`) and every data-access function.
-  Four tables: `processed_emails` (dedup watermark), `flagged_items`
+  Five tables: `processed_emails` (dedup watermark), `flagged_items`
   (scam/purchase/important-mail log — this is the digest source and
   audit trail), `invite_rsvp_tracking` (calendar invites awaiting RSVP),
   `run_log` (success/failure history, drives the 3-consecutive-failures
-  alert).
+  alert), `ntfy_log` (each notification's title, message, priority and
+  attachment).
 - `ntfy.py` — `send_notification()`, wraps `curl` via `subprocess` (no
   `requests`/HTTP library dependency). Uses `--data-raw` deliberately, not
   `-d` — a `-d` value starting with `@` makes curl read a local file
